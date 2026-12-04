@@ -1,0 +1,178 @@
+{
+  "dataset": "Vibration",
+  "version": "v15-mix2026",
+  "m_max": 4,
+  "sessions": [
+    {
+      "session": 0,
+      "classes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "score": {
+        "accuracy": 0.97625,
+        "known_accuracy": 0.97625,
+        "new_accuracy": null,
+        "class0_accuracy": 0.935,
+        "class1_accuracy": 0.99,
+        "n_test": 800,
+        "n_old": 800,
+        "n_new": 0
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {}
+    },
+    {
+      "session": 1,
+      "classes": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "score": {
+        "accuracy": 0.565625,
+        "known_accuracy": 0.65625,
+        "new_accuracy": 0.475,
+        "class0_accuracy": 0.77,
+        "class1_accuracy": 0.065,
+        "n_test": 1600,
+        "n_old": 800,
+        "n_new": 800
+      },
+      "registered_new": 3,
+      "k": 4,
+      "silhouette": 0.2189814900843209,
+      "scores": {
+        "2": 0.21426459195259873,
+        "3": 0.18990398768650188,
+        "4": 0.2189814900843209
+      },
+      "max_cluster": 37,
+      "leak_in": 0.4
+    },
+    {
+      "session": 2,
+      "classes": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "score": {
+        "accuracy": 0.5504166666666667,
+        "known_accuracy": 0.578125,
+        "new_accuracy": 0.495,
+        "class0_accuracy": 0.85,
+        "class1_accuracy": 0.715,
+        "n_test": 2400,
+        "n_old": 1600,
+        "n_new": 800
+      },
+      "registered_new": 3,
+      "k": 3,
+      "silhouette": 0.17838837905797417,
+      "scores": {
+        "2": 0.13098657383139903,
+        "3": 0.17838837905797417,
+        "4": 0.14071709936500082
+      },
+      "max_cluster": 44,
+      "leak_in": 0.2
+    },
+    {
+      "session": 3,
+      "classes": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "score": {
+        "accuracy": 0.323125,
+        "known_accuracy": 0.3254166666666667,
+        "new_accuracy": 0.31625,
+        "class0_accuracy": 0.81,
+        "class1_accuracy": 0.0,
+        "n_test": 3200,
+        "n_old": 2400,
+        "n_new": 800
+      },
+      "registered_new": 2,
+      "k": 2,
+      "silhouette": 0.20628350176167132,
+      "scores": {
+        "2": 0.20628350176167132,
+        "3": 0.17199212988900303,
+        "4": 0.14513475348793028
+      },
+      "max_cluster": 63,
+      "leak_in": 0.7
+    },
+    {
+      "session": 4,
+      "classes": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "score": {
+        "accuracy": 0.327,
+        "known_accuracy": 0.369375,
+        "new_accuracy": 0.1575,
+        "class0_accuracy": 0.815,
+        "class1_accuracy": 0.0,
+        "n_test": 4000,
+        "n_old": 3200,
+        "n_new": 800
+      },
+      "registered_new": 1,
+      "k": 3,
+      "silhouette": 0.15899948011193454,
+      "scores": {
+        "2": 0.14329484935976977,
+        "3": 0.15899948011193454,
+        "4": 0.1294920384574283
+      },
+      "max_cluster": 54,
+      "leak_in": 0.1
+    }
+  ],
+  "mean_accuracy": 0.5484833333333333,
+  "memory_quota_last": 154,
+  "batch_size": 128,
+  "split": "mix2026",
+  "seed": 2026,
+  "config": "sil0p10_d10_proto_kmax_r5",
+  "knobs": {
+    "sil_floor": 0.1,
+    "depth": 10,
+    "m_max_mode": "protocol",
+    "k_rule": "max",
+    "proto_coef": 0.0,
+    "epochs_s0": 40,
+    "epochs_s1": 30,
+    "min_register": 5,
+    "arrival_steps": 0,
+    "head_init": "random",
+    "memory_old_only": 0,
+    "batch_size": 128,
+    "memory_slots": 2000,
+    "seed": 2026,
+    "chunk": 32,
+    "joint_step": 1,
+    "probe": 1,
+    "align": 0,
+    "bisect": 0,
+    "orthogonal": 1,
+    "stable_k": 0
+  },
+  "sil_floor": 0.1,
+  "depth": 10,
+  "m_max_mode": "protocol"
+}

@@ -1,0 +1,144 @@
+{
+  "dataset": "CharacterTrajectories",
+  "version": "v5",
+  "m_max": 4,
+  "sessions": [
+    {
+      "session": 0,
+      "classes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "score": {
+        "accuracy": 1.0,
+        "known_accuracy": 1.0,
+        "new_accuracy": null,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 1.0,
+        "n_test": 153,
+        "n_old": 153,
+        "n_new": 0
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {}
+    },
+    {
+      "session": 1,
+      "classes": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "score": {
+        "accuracy": 0.8935483870967742,
+        "known_accuracy": 0.9934640522875817,
+        "new_accuracy": 0.7961783439490446,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.9714285714285714,
+        "n_test": 310,
+        "n_old": 153,
+        "n_new": 157
+      },
+      "registered_new": 3,
+      "k": 3,
+      "silhouette": 0.521103760253883,
+      "scores": {
+        "2": 0.357911726084304,
+        "3": 0.521103760253883,
+        "4": 0.46141433553029937
+      },
+      "leak_in": null
+    },
+    {
+      "session": 2,
+      "classes": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "score": {
+        "accuracy": 0.8435374149659864,
+        "known_accuracy": 0.8774193548387097,
+        "new_accuracy": 0.7633587786259542,
+        "class0_accuracy": 0.9302325581395349,
+        "class1_accuracy": 0.9428571428571428,
+        "n_test": 441,
+        "n_old": 310,
+        "n_new": 131
+      },
+      "registered_new": 3,
+      "k": 3,
+      "silhouette": 0.5347393517645715,
+      "scores": {
+        "2": 0.3534768845370979,
+        "3": 0.5347393517645715,
+        "4": 0.4795434629000708
+      },
+      "leak_in": null
+    },
+    {
+      "session": 3,
+      "classes": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "score": {
+        "accuracy": 0.8573943661971831,
+        "known_accuracy": 0.8367346938775511,
+        "new_accuracy": 0.9291338582677166,
+        "class0_accuracy": 0.8837209302325582,
+        "class1_accuracy": 0.9428571428571428,
+        "n_test": 568,
+        "n_old": 441,
+        "n_new": 127
+      },
+      "registered_new": 4,
+      "k": 4,
+      "silhouette": 0.5383701438321745,
+      "scores": {
+        "2": 0.48383994512668366,
+        "3": 0.48026765653027476,
+        "4": 0.5383701438321745
+      },
+      "leak_in": null
+    },
+    {
+      "session": 4,
+      "classes": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "score": {
+        "accuracy": 0.848951048951049,
+        "known_accuracy": 0.8644366197183099,
+        "new_accuracy": 0.7891156462585034,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 1.0,
+        "n_test": 715,
+        "n_old": 568,
+        "n_new": 147
+      },
+      "registered_new": 3,
+      "k": 3,
+      "silhouette": 0.4810377124748808,
+      "scores": {
+        "2": 0.4762902743184777,
+        "3": 0.4810377124748808,
+        "4": 0.47391435120327746
+      },
+      "leak_in": null
+    }
+  ],
+  "mean_accuracy": 0.8886862434421985,
+  "memory_quota_last": 118
+}

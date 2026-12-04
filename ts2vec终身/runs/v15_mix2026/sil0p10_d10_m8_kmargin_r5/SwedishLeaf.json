@@ -1,0 +1,189 @@
+{
+  "dataset": "SwedishLeaf",
+  "version": "v15-mix2026",
+  "m_max": 8,
+  "sessions": [
+    {
+      "session": 0,
+      "classes": [
+        0,
+        1,
+        2
+      ],
+      "score": {
+        "accuracy": 0.9649122807017544,
+        "known_accuracy": 0.9649122807017544,
+        "new_accuracy": null,
+        "class0_accuracy": 0.8947368421052632,
+        "class1_accuracy": 1.0,
+        "n_test": 57,
+        "n_old": 57,
+        "n_new": 0
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {}
+    },
+    {
+      "session": 1,
+      "classes": [
+        3,
+        4,
+        5
+      ],
+      "score": {
+        "accuracy": 0.8070175438596491,
+        "known_accuracy": 1.0,
+        "new_accuracy": 0.6140350877192983,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 1.0,
+        "n_test": 114,
+        "n_old": 57,
+        "n_new": 57
+      },
+      "registered_new": 2,
+      "k": 2,
+      "silhouette": 0.38193422411766836,
+      "scores": {
+        "2": 0.38193422411766836,
+        "3": 0.2239533094176414,
+        "4": 0.27737304206665264,
+        "5": 0.2751362844760133,
+        "6": 0.22846725664582052,
+        "7": 0.22541635715260444,
+        "8": 0.24616357959388235
+      },
+      "max_cluster": 121,
+      "leak_in": 0.03125
+    },
+    {
+      "session": 2,
+      "classes": [
+        6,
+        7,
+        8
+      ],
+      "score": {
+        "accuracy": 0.6198830409356725,
+        "known_accuracy": 0.7368421052631579,
+        "new_accuracy": 0.38596491228070173,
+        "class0_accuracy": 0.9473684210526315,
+        "class1_accuracy": 1.0,
+        "n_test": 171,
+        "n_old": 114,
+        "n_new": 57
+      },
+      "registered_new": 3,
+      "k": 3,
+      "silhouette": 0.4454612938683756,
+      "scores": {
+        "2": 0.4922779831758329,
+        "3": 0.4454612938683756,
+        "4": 0.36500915710012066,
+        "5": 0.2699733127871671,
+        "6": 0.23632267858470488,
+        "7": 0.25972978951617076,
+        "8": 0.253488216484615
+      },
+      "max_cluster": 119,
+      "leak_in": 0.14285714285714285
+    },
+    {
+      "session": 3,
+      "classes": [
+        9,
+        10,
+        11
+      ],
+      "score": {
+        "accuracy": 0.5286343612334802,
+        "known_accuracy": 0.5087719298245614,
+        "new_accuracy": 0.5892857142857143,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.8421052631578947,
+        "n_test": 227,
+        "n_old": 171,
+        "n_new": 56
+      },
+      "registered_new": 2,
+      "k": 2,
+      "silhouette": 0.28133138620978054,
+      "scores": {
+        "2": 0.28133138620978054,
+        "3": 0.22618335721731395,
+        "4": 0.18596925507429107,
+        "5": 0.2019638921252678,
+        "6": 0.1561067651828113,
+        "7": 0.1547282700001211,
+        "8": 0.14440285967447933
+      },
+      "max_cluster": 139,
+      "leak_in": 0.4634146341463415
+    },
+    {
+      "session": 4,
+      "classes": [
+        12,
+        13,
+        14
+      ],
+      "score": {
+        "accuracy": 0.45390070921985815,
+        "known_accuracy": 0.5022026431718062,
+        "new_accuracy": 0.2545454545454545,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.6842105263157895,
+        "n_test": 282,
+        "n_old": 227,
+        "n_new": 55
+      },
+      "registered_new": 1,
+      "k": 2,
+      "silhouette": 0.4616665480663861,
+      "scores": {
+        "2": 0.4616665480663861,
+        "3": 0.3734679348254618,
+        "4": 0.37459961417066684,
+        "5": 0.3670729436900683,
+        "6": 0.3766540843900116,
+        "7": 0.35211291641033726,
+        "8": 0.30887497136966185
+      },
+      "max_cluster": 136,
+      "leak_in": 0.16666666666666666
+    }
+  ],
+  "mean_accuracy": 0.6748695871900828,
+  "memory_quota_last": 182,
+  "batch_size": 128,
+  "split": "mix2026",
+  "seed": 2026,
+  "config": "sil0p10_d10_m8_kmargin_r5",
+  "knobs": {
+    "sil_floor": 0.1,
+    "depth": 10,
+    "m_max_mode": "8",
+    "k_rule": "margin",
+    "proto_coef": 0.0,
+    "epochs_s0": 40,
+    "epochs_s1": 30,
+    "min_register": 5,
+    "arrival_steps": 0,
+    "head_init": "random",
+    "memory_old_only": 0,
+    "batch_size": 128,
+    "memory_slots": 2000,
+    "seed": 2026,
+    "chunk": 32,
+    "joint_step": 1,
+    "probe": 1,
+    "align": 0,
+    "bisect": 0,
+    "orthogonal": 1,
+    "stable_k": 0
+  },
+  "sil_floor": 0.1,
+  "depth": 10,
+  "m_max_mode": "8"
+}

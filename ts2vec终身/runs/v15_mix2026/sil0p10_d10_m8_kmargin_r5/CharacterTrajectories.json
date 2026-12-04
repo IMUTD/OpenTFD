@@ -1,0 +1,194 @@
+{
+  "dataset": "CharacterTrajectories",
+  "version": "v15-mix2026",
+  "m_max": 8,
+  "sessions": [
+    {
+      "session": 0,
+      "classes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "score": {
+        "accuracy": 1.0,
+        "known_accuracy": 1.0,
+        "new_accuracy": null,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 1.0,
+        "n_test": 153,
+        "n_old": 153,
+        "n_new": 0
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {}
+    },
+    {
+      "session": 1,
+      "classes": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "score": {
+        "accuracy": 0.9516129032258065,
+        "known_accuracy": 0.9869281045751634,
+        "new_accuracy": 0.9171974522292994,
+        "class0_accuracy": 0.9534883720930233,
+        "class1_accuracy": 1.0,
+        "n_test": 310,
+        "n_old": 153,
+        "n_new": 157
+      },
+      "registered_new": 6,
+      "k": 7,
+      "silhouette": 0.2938908685463339,
+      "scores": {
+        "2": 0.2108708431880753,
+        "3": 0.3009050186737977,
+        "4": 0.30491568316855183,
+        "5": 0.29725772271055473,
+        "6": 0.2927115238146036,
+        "7": 0.2938908685463339,
+        "8": 0.2286235049584358
+      },
+      "max_cluster": 127,
+      "leak_in": 0.04597701149425287
+    },
+    {
+      "session": 2,
+      "classes": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "score": {
+        "accuracy": 0.9070294784580499,
+        "known_accuracy": 0.9548387096774194,
+        "new_accuracy": 0.7938931297709924,
+        "class0_accuracy": 0.9534883720930233,
+        "class1_accuracy": 1.0,
+        "n_test": 441,
+        "n_old": 310,
+        "n_new": 131
+      },
+      "registered_new": 7,
+      "k": 8,
+      "silhouette": 0.31185986649609687,
+      "scores": {
+        "2": 0.27729160445074347,
+        "3": 0.33450723866103954,
+        "4": 0.28714835976014325,
+        "5": 0.2844781551798851,
+        "6": 0.2901777119778999,
+        "7": 0.30890376880164033,
+        "8": 0.31185986649609687
+      },
+      "max_cluster": 103,
+      "leak_in": 0.0898876404494382
+    },
+    {
+      "session": 3,
+      "classes": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "score": {
+        "accuracy": 0.8626760563380281,
+        "known_accuracy": 0.8616780045351474,
+        "new_accuracy": 0.8661417322834646,
+        "class0_accuracy": 0.9302325581395349,
+        "class1_accuracy": 1.0,
+        "n_test": 568,
+        "n_old": 441,
+        "n_new": 127
+      },
+      "registered_new": 6,
+      "k": 6,
+      "silhouette": 0.32594234728313237,
+      "scores": {
+        "2": 0.2323795278990107,
+        "3": 0.29311192681640424,
+        "4": 0.34677507793065804,
+        "5": 0.3080774571679592,
+        "6": 0.32594234728313237,
+        "7": 0.27479914135954875,
+        "8": 0.23426000934500266
+      },
+      "max_cluster": 116,
+      "leak_in": 0.14772727272727273
+    },
+    {
+      "session": 4,
+      "classes": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "score": {
+        "accuracy": 0.8111888111888111,
+        "known_accuracy": 0.7623239436619719,
+        "new_accuracy": 1.0,
+        "class0_accuracy": 0.8372093023255814,
+        "class1_accuracy": 0.9714285714285714,
+        "n_test": 715,
+        "n_old": 568,
+        "n_new": 147
+      },
+      "registered_new": 4,
+      "k": 4,
+      "silhouette": 0.35429933907377104,
+      "scores": {
+        "2": 0.1938533395731994,
+        "3": 0.30444600361294744,
+        "4": 0.35429933907377104,
+        "5": 0.2801581538475523,
+        "6": 0.27529987546159257,
+        "7": 0.2607811189530062,
+        "8": 0.2592755039259435
+      },
+      "max_cluster": 177,
+      "leak_in": 0.6181818181818182
+    }
+  ],
+  "mean_accuracy": 0.9065014498421391,
+  "memory_quota_last": 75,
+  "batch_size": 128,
+  "split": "mix2026",
+  "seed": 2026,
+  "config": "sil0p10_d10_m8_kmargin_r5",
+  "knobs": {
+    "sil_floor": 0.1,
+    "depth": 10,
+    "m_max_mode": "8",
+    "k_rule": "margin",
+    "proto_coef": 0.0,
+    "epochs_s0": 40,
+    "epochs_s1": 30,
+    "min_register": 5,
+    "arrival_steps": 0,
+    "head_init": "random",
+    "memory_old_only": 0,
+    "batch_size": 128,
+    "memory_slots": 2000,
+    "seed": 2026,
+    "chunk": 32,
+    "joint_step": 1,
+    "probe": 1,
+    "align": 0,
+    "bisect": 0,
+    "orthogonal": 1,
+    "stable_k": 0
+  },
+  "sil_floor": 0.1,
+  "depth": 10,
+  "m_max_mode": "8"
+}

@@ -1,0 +1,158 @@
+{
+  "dataset": "GestureMidAirD1",
+  "version": "v7",
+  "m_max": 6,
+  "sessions": [
+    {
+      "session": 0,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "score": {
+        "accuracy": 0.7,
+        "known_accuracy": 0.7,
+        "new_accuracy": null,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.3333333333333333,
+        "n_test": 20,
+        "n_old": 20,
+        "n_new": 0
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {}
+    },
+    {
+      "session": 1,
+      "classes": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "score": {
+        "accuracy": 0.2222222222222222,
+        "known_accuracy": 0.05,
+        "new_accuracy": 0.4375,
+        "class0_accuracy": 0.0,
+        "class1_accuracy": 0.0,
+        "n_test": 36,
+        "n_old": 20,
+        "n_new": 16
+      },
+      "registered_new": 2,
+      "k": 2,
+      "silhouette": 0.2593035603589202,
+      "scores": {
+        "2": 0.2593035603589202,
+        "3": 0.20667519027221215,
+        "4": 0.22242248762717778,
+        "5": 0.21234942884185412,
+        "6": 0.2348478314362501
+      },
+      "leak_in": null
+    },
+    {
+      "session": 2,
+      "classes": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "score": {
+        "accuracy": 0.4339622641509434,
+        "known_accuracy": 0.19444444444444445,
+        "new_accuracy": 0.9411764705882353,
+        "class0_accuracy": 0.5,
+        "class1_accuracy": 0.0,
+        "n_test": 53,
+        "n_old": 36,
+        "n_new": 17
+      },
+      "registered_new": 5,
+      "k": 6,
+      "silhouette": 0.3207848302709642,
+      "scores": {
+        "2": 0.26067553209315225,
+        "3": 0.2985350551091408,
+        "4": 0.2769421107015784,
+        "5": 0.3037211302873868,
+        "6": 0.3207848302709642
+      },
+      "leak_in": null
+    },
+    {
+      "session": 3,
+      "classes": [
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "score": {
+        "accuracy": 0.3235294117647059,
+        "known_accuracy": 0.2641509433962264,
+        "new_accuracy": 0.5333333333333333,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.0,
+        "n_test": 68,
+        "n_old": 53,
+        "n_new": 15
+      },
+      "registered_new": 3,
+      "k": 3,
+      "silhouette": 0.3353501094767084,
+      "scores": {
+        "2": 0.2733913946669025,
+        "3": 0.3353501094767084,
+        "4": 0.32706581577406824,
+        "5": 0.31498459912737414,
+        "6": 0.23252062044684593
+      },
+      "leak_in": null
+    },
+    {
+      "session": 4,
+      "classes": [
+        21,
+        22,
+        23,
+        24,
+        25
+      ],
+      "score": {
+        "accuracy": 0.24705882352941178,
+        "known_accuracy": 0.19117647058823528,
+        "new_accuracy": 0.47058823529411764,
+        "class0_accuracy": 0.0,
+        "class1_accuracy": 0.0,
+        "n_test": 85,
+        "n_old": 68,
+        "n_new": 17
+      },
+      "registered_new": 3,
+      "k": 3,
+      "silhouette": 0.3647881104329042,
+      "scores": {
+        "2": 0.3635129001088744,
+        "3": 0.3647881104329042,
+        "4": 0.3409220562708934,
+        "5": 0.28308872366290666,
+        "6": 0.2875787399647427
+      },
+      "leak_in": null
+    }
+  ],
+  "mean_accuracy": 0.3853545443334566,
+  "memory_quota_last": 106
+}

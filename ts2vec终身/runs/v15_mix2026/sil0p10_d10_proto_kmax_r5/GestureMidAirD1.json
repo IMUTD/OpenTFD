@@ -1,0 +1,192 @@
+{
+  "dataset": "GestureMidAirD1",
+  "version": "v15-mix2026",
+  "m_max": 6,
+  "sessions": [
+    {
+      "session": 0,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "score": {
+        "accuracy": 0.75,
+        "known_accuracy": 0.75,
+        "new_accuracy": null,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.75,
+        "n_test": 20,
+        "n_old": 20,
+        "n_new": 0
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {}
+    },
+    {
+      "session": 1,
+      "classes": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "score": {
+        "accuracy": 0.5277777777777778,
+        "known_accuracy": 0.6,
+        "new_accuracy": 0.4375,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.5,
+        "n_test": 36,
+        "n_old": 20,
+        "n_new": 16
+      },
+      "registered_new": 3,
+      "k": 3,
+      "silhouette": 0.35183369669244946,
+      "scores": {
+        "2": 0.3305155428791368,
+        "3": 0.35183369669244946,
+        "4": 0.30654245509470823,
+        "5": 0.32626106827574053,
+        "6": 0.169443269836743
+      },
+      "max_cluster": 23,
+      "leak_in": 0.6
+    },
+    {
+      "session": 2,
+      "classes": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "score": {
+        "accuracy": 0.4423076923076923,
+        "known_accuracy": 0.5833333333333334,
+        "new_accuracy": 0.125,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.75,
+        "n_test": 52,
+        "n_old": 36,
+        "n_new": 16
+      },
+      "registered_new": 2,
+      "k": 5,
+      "silhouette": 0.2599623951153487,
+      "scores": {
+        "2": 0.2288425815862991,
+        "3": 0.2344367642328255,
+        "4": 0.23074313020738502,
+        "5": 0.2599623951153487,
+        "6": 0.20462667368916374
+      },
+      "max_cluster": 20,
+      "leak_in": 0.1
+    },
+    {
+      "session": 3,
+      "classes": [
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "score": {
+        "accuracy": 0.4057971014492754,
+        "known_accuracy": 0.4230769230769231,
+        "new_accuracy": 0.35294117647058826,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.75,
+        "n_test": 69,
+        "n_old": 52,
+        "n_new": 17
+      },
+      "registered_new": 3,
+      "k": 3,
+      "silhouette": 0.36938781623172046,
+      "scores": {
+        "2": 0.3472347523938882,
+        "3": 0.36938781623172046,
+        "4": 0.25607771134047136,
+        "5": 0.21525762436074855,
+        "6": 0.15927073446338996
+      },
+      "max_cluster": 23,
+      "leak_in": 0.36363636363636365
+    },
+    {
+      "session": 4,
+      "classes": [
+        21,
+        22,
+        23,
+        24,
+        25
+      ],
+      "score": {
+        "accuracy": 0.3058823529411765,
+        "known_accuracy": 0.36231884057971014,
+        "new_accuracy": 0.0625,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.5,
+        "n_test": 85,
+        "n_old": 69,
+        "n_new": 16
+      },
+      "registered_new": 1,
+      "k": 2,
+      "silhouette": 0.3485535471964418,
+      "scores": {
+        "2": 0.3485535471964418,
+        "3": 0.263551009989627,
+        "4": 0.2836907164598063,
+        "5": 0.25505420384940536,
+        "6": 0.22855201652156162
+      },
+      "max_cluster": 50,
+      "leak_in": 0.0
+    }
+  ],
+  "mean_accuracy": 0.48635298489518436,
+  "memory_quota_last": 134,
+  "batch_size": 128,
+  "split": "mix2026",
+  "seed": 2026,
+  "config": "sil0p10_d10_proto_kmax_r5",
+  "knobs": {
+    "sil_floor": 0.1,
+    "depth": 10,
+    "m_max_mode": "protocol",
+    "k_rule": "max",
+    "proto_coef": 0.0,
+    "epochs_s0": 40,
+    "epochs_s1": 30,
+    "min_register": 5,
+    "arrival_steps": 0,
+    "head_init": "random",
+    "memory_old_only": 0,
+    "batch_size": 128,
+    "memory_slots": 2000,
+    "seed": 2026,
+    "chunk": 32,
+    "joint_step": 1,
+    "probe": 1,
+    "align": 0,
+    "bisect": 0,
+    "orthogonal": 1,
+    "stable_k": 0
+  },
+  "sil_floor": 0.1,
+  "depth": 10,
+  "m_max_mode": "protocol"
+}

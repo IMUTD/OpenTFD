@@ -1,0 +1,115 @@
+{
+  "seed": 2026,
+  "crossings": {
+    "test_s0": 0,
+    "test_s1": 0,
+    "s0_s1": 0,
+    "test_s2": 0,
+    "s0_s2": 0,
+    "test_s3": 0,
+    "s0_s3": 0,
+    "test_s4": 0,
+    "s0_s4": 0,
+    "s1_s2": 0,
+    "s1_s3": 0,
+    "s1_s4": 0,
+    "s2_s3": 0,
+    "s2_s4": 0,
+    "s3_s4": 0
+  },
+  "packets": [
+    {
+      "session": 0,
+      "classes": [
+        0,
+        1,
+        2
+      ],
+      "n_new": 92,
+      "n_old": 0,
+      "old_classes": [],
+      "n_test": 57
+    },
+    {
+      "session": 1,
+      "classes": [
+        3,
+        4,
+        5
+      ],
+      "n_new": 128,
+      "n_old": 32,
+      "old_classes": [
+        0,
+        1,
+        2
+      ],
+      "n_test": 114
+    },
+    {
+      "session": 2,
+      "classes": [
+        6,
+        7,
+        8
+      ],
+      "n_new": 140,
+      "n_old": 35,
+      "old_classes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "n_test": 171
+    },
+    {
+      "session": 3,
+      "classes": [
+        9,
+        10,
+        11
+      ],
+      "n_new": 163,
+      "n_old": 41,
+      "old_classes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "n_test": 227
+    },
+    {
+      "session": 4,
+      "classes": [
+        12,
+        13,
+        14
+      ],
+      "n_new": 170,
+      "n_old": 42,
+      "old_classes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11
+      ],
+      "n_test": 282
+    }
+  ]
+}

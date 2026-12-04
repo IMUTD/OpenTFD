@@ -1,0 +1,139 @@
+{
+  "dataset": "SwedishLeaf",
+  "version": "v15",
+  "m_max": 3,
+  "sessions": [
+    {
+      "session": 0,
+      "classes": [
+        0,
+        1,
+        2
+      ],
+      "score": {
+        "accuracy": 1.0,
+        "known_accuracy": 1.0,
+        "new_accuracy": null,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 1.0,
+        "n_test": 56,
+        "n_old": 56,
+        "n_new": 0
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {}
+    },
+    {
+      "session": 1,
+      "classes": [
+        3,
+        4,
+        5
+      ],
+      "score": {
+        "accuracy": 0.7610619469026548,
+        "known_accuracy": 1.0,
+        "new_accuracy": 0.5263157894736842,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 1.0,
+        "n_test": 113,
+        "n_old": 56,
+        "n_new": 57
+      },
+      "registered_new": 2,
+      "k": 2,
+      "silhouette": 0.41319067816618726,
+      "scores": {
+        "2": 0.41319067816618726,
+        "3": 0.26456538736791596
+      },
+      "max_cluster": 120,
+      "leak_in": null
+    },
+    {
+      "session": 2,
+      "classes": [
+        6,
+        7,
+        8
+      ],
+      "score": {
+        "accuracy": 0.5,
+        "known_accuracy": 0.5752212389380531,
+        "new_accuracy": 0.34545454545454546,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 1.0,
+        "n_test": 168,
+        "n_old": 113,
+        "n_new": 55
+      },
+      "registered_new": 1,
+      "k": 2,
+      "silhouette": 0.5627792327032581,
+      "scores": {
+        "2": 0.5627792327032581,
+        "3": 0.49622700321020546
+      },
+      "max_cluster": 114,
+      "leak_in": null
+    },
+    {
+      "session": 3,
+      "classes": [
+        9,
+        10,
+        11
+      ],
+      "score": {
+        "accuracy": 0.5733333333333334,
+        "known_accuracy": 0.5952380952380952,
+        "new_accuracy": 0.5087719298245614,
+        "class0_accuracy": 0.9473684210526315,
+        "class1_accuracy": 1.0,
+        "n_test": 225,
+        "n_old": 168,
+        "n_new": 57
+      },
+      "registered_new": 2,
+      "k": 2,
+      "silhouette": 0.3537344116734933,
+      "scores": {
+        "2": 0.3537344116734933,
+        "3": 0.32746036802730527
+      },
+      "max_cluster": 118,
+      "leak_in": null
+    },
+    {
+      "session": 4,
+      "classes": [
+        12,
+        13,
+        14
+      ],
+      "score": {
+        "accuracy": 0.5425531914893617,
+        "known_accuracy": 0.6088888888888889,
+        "new_accuracy": 0.2807017543859649,
+        "class0_accuracy": 0.8947368421052632,
+        "class1_accuracy": 1.0,
+        "n_test": 282,
+        "n_old": 225,
+        "n_new": 57
+      },
+      "registered_new": 1,
+      "k": 2,
+      "silhouette": 0.5414112576141564,
+      "scores": {
+        "2": 0.5414112576141564,
+        "3": 0.4583561647536608
+      },
+      "max_cluster": 111,
+      "leak_in": null
+    }
+  ],
+  "mean_accuracy": 0.6753896943450699,
+  "memory_quota_last": 223
+}
