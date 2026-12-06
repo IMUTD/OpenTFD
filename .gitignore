@@ -4,3 +4,5 @@ __pycache__/
 *.pt
 *.npy
 promptccd_store/
+data/raw/
+data/DSA/
