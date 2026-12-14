@@ -57,7 +57,7 @@ class TS2Vec:
         self.n_epochs = 0
         self.n_iters = 0
     
-    def fit(self, train_data, n_epochs=None, n_iters=None, verbose=False):
+    def fit(self, train_data, n_epochs=None, n_iters=None, verbose=False, seed=None):
         ''' Training the TS2Vec model.
         
         Args:
@@ -65,6 +65,7 @@ class TS2Vec:
             n_epochs (Union[int, NoneType]): The number of epochs. When this reaches, the training stops.
             n_iters (Union[int, NoneType]): The number of iterations. When this reaches, the training stops. If both n_epochs and n_iters are not specified, a default setting would be used that sets n_iters to 200 for a dataset with size <= 100000, 600 otherwise.
             verbose (bool): Whether to print the training loss after each epoch.
+            seed (Union[int, NoneType]): Pins NumPy crops and the DataLoader shuffle. None keeps the ambient generators.
             
         Returns:
             loss_log: a list containing the training losses on each epoch.
@@ -85,8 +86,19 @@ class TS2Vec:
                 
         train_data = train_data[~np.isnan(train_data).all(axis=2).all(axis=1)]
         
+        generator = None
+        if seed is not None:
+            np.random.seed(int(seed))
+            generator = torch.Generator()
+            generator.manual_seed(int(seed))
         train_dataset = TensorDataset(torch.from_numpy(train_data).to(torch.float))
-        train_loader = DataLoader(train_dataset, batch_size=min(self.batch_size, len(train_dataset)), shuffle=True, drop_last=True)
+        train_loader = DataLoader(
+            train_dataset,
+            batch_size=min(self.batch_size, len(train_dataset)),
+            shuffle=True,
+            drop_last=True,
+            generator=generator,
+        )
         
         optimizer = torch.optim.AdamW(self._net.parameters(), lr=self.lr)
         

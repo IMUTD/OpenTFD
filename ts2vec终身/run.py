@@ -1,12 +1,16 @@
-"""Ten one-change trials of a persistent TS2Vec. Session 0 is trained once per dataset."""
+"""Formal lifelong run: six datasets, five seeds, one joint match per test packet.
+
+Memory is fixed at 250. The split seed and the model seed are the same value.
+Test indices never enter a train pool, and session accuracies are checked
+against a second joint Hungarian match before anything is written.
+"""
 
 from __future__ import annotations
 
+import argparse
+import gc
 import json
-import random
 import sys
-import time
-import traceback
 from pathlib import Path
 
 import numpy as np
@@ -17,57 +21,60 @@ sys.path.insert(0, str(ROOT / "cluster_bench"))
 sys.path.insert(0, str(ROOT / "opentfd"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from datautil import DATASETS, load_dataset  # noqa: E402
-from data import five_sessions  # noqa: E402
-from loop import run_lifelong  # noqa: E402
+from datautil import load_dataset  # noqa: E402
+from loop import run_lifelong, seed_everything  # noqa: E402
+from metrics import joint_accuracies  # noqa: E402
+from mix20_baselines.split_mix import build_indices, intersection_counts  # noqa: E402
 
-ORDER = ["Fungi", "GestureMidAirD1", "SwedishLeaf", "CharacterTrajectories", "DSA"]
-MMAX = {"Fungi": 4, "GestureMidAirD1": 6, "SwedishLeaf": 3, "CharacterTrajectories": 4, "DSA": 4}
-PUBLISHED = {
-    "Fungi": {"mean": 0.4406, "c0": 1.0, "c1": 1.0},
-    "GestureMidAirD1": {"mean": 0.3179, "c0": 0.75, "c1": 0.0},
-    "SwedishLeaf": {"mean": 0.6533, "c0": 0.2632, "c1": 1.0},
-    "CharacterTrajectories": {"mean": 0.9646, "c0": 1.0, "c1": 1.0},
-    "DSA": {"mean": 0.7046, "c0": 1.0, "c1": 1.0},
-}
 HERE = Path(__file__).resolve().parent
-RUNS = HERE / "runs"
-HOURS = 8.0
-BASE = {
-    "sil_floor": 0.25,
+OUT_DIR = HERE / "runs" / "formal"
+DATASETS = [
+    "Vibration",
+    "DSA",
+    "CharacterTrajectories",
+    "SwedishLeaf",
+    "GestureMidAirD1",
+    "Fungi",
+]
+DEFAULT_SEEDS = [2022, 2023, 2024, 2025, 2026]
+MEMORY_SLOTS = 250
+SHAPES = {
+    "Fungi": (1, 201),
+    "GestureMidAirD1": (1, 360),
+    "SwedishLeaf": (1, 128),
+    "CharacterTrajectories": (3, 119),
+    "DSA": (45, 125),
+    "Vibration": (1, 1024),
+}
+ARRAY_KEYS = ("test_y", "test_pred", "arrival_y", "arrival_cluster", "arrival_pred")
+KNOBS = {
+    "sil_floor": 0.1,
+    "depth": 10,
     "k_rule": "max",
     "proto_coef": 0.0,
     "epochs_s0": 40,
     "epochs_s1": 30,
     "min_register": 5,
     "arrival_steps": 0,
-    "head_init": "mean",
+    "head_init": "random",
     "memory_old_only": False,
     "batch_size": 128,
-    "memory_slots": 2000,
-    "seed": 0,
     "chunk": 32,
+    "joint_step": True,
+    "probe": True,
+    "align": False,
+    "bisect": False,
+    "orthogonal": True,
+    "stable_k": False,
+    "peak_curve": True,
+    "cluster_peak_only": False,
+    "tight_clusters": False,
+    "occupy_mode": "label",
+    "curve_scale": 1.0,
+    "m_max": 8,
+    "save_predictions": True,
+    "memory_slots": MEMORY_SLOTS,
 }
-
-
-def _seed(seed: int) -> None:
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-
-
-def _sessions(name: str):
-    x, y = load_dataset(name)
-    spec = DATASETS[name]
-    if tuple(x.shape[1:]) != (spec["channels"], spec["length"]):
-        raise RuntimeError(f"{name} 形状是 {tuple(x.shape[1:])}")
-    sessions = five_sessions(x, y, seed=0)
-    m_max = max(len(session["classes"]) for session in sessions)
-    if m_max != MMAX[name]:
-        raise RuntimeError(f"{name} m_max 是 {m_max}")
-    return sessions
 
 
 def _plain(value):
@@ -80,198 +87,172 @@ def _plain(value):
         return None if not np.isfinite(number) else number
     if isinstance(value, (np.integer, int)):
         return int(value)
+    if isinstance(value, np.ndarray):
+        return _plain(value.tolist())
     return value
 
 
-def _save_s0(name: str, state: dict) -> None:
-    path = RUNS / "s0" / f"{name}.pt"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(state, path)
+def _check_split(split) -> None:
+    crossings = intersection_counts(split)
+    bad = {key: value for key, value in crossings.items() if value != 0}
+    if bad:
+        raise RuntimeError(f"{split.name} intersections {bad}")
+    train_ids = [int(i) for packet in split.packets for i in packet.train_idx]
+    if len(train_ids) != len(set(train_ids)):
+        raise RuntimeError(f"{split.name} duplicated train index")
+    test_ids = {int(i) for i in split.test_idx}
+    if set(train_ids) & test_ids:
+        raise RuntimeError(f"{split.name} train index in test")
 
 
-def _load_s0(name: str) -> dict:
-    return torch.load(RUNS / "s0" / f"{name}.pt", map_location="cpu", weights_only=False)
+def _sessions(name: str, x: np.ndarray, y: np.ndarray, seed: int) -> list[dict]:
+    seed_everything(seed)
+    split = build_indices(name, y, seed)
+    _check_split(split)
+    sessions = []
+    for packet in split.packets:
+        test_idx = split.cumulative_test(packet.session)
+        sessions.append(
+            {
+                "classes": list(packet.classes),
+                "train_x": x[packet.train_idx],
+                "train_y": y[packet.train_idx],
+                "test_x": x[test_idx],
+                "test_y": y[test_idx],
+            }
+        )
+    return sessions
 
 
-def _cfg(name: str, sessions, version: str, knobs: dict) -> dict:
-    cfg = dict(BASE)
-    cfg.update(knobs)
-    cfg["dataset"] = name
-    cfg["version"] = version
-    cfg["sessions"] = sessions
-    cfg["m_max"] = MMAX[name]
-    return cfg
-
-
-def _run_dataset(name: str, sessions, version: str, knobs: dict, reuse: bool) -> dict:
-    cfg = _cfg(name, sessions, version, knobs)
-    state = _load_s0(name) if reuse else None
-    result, state = run_lifelong(cfg, state)
-    if not reuse:
-        _save_s0(name, state)
-    path = RUNS / version / f"{name}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(_plain(result), ensure_ascii=False, indent=2), encoding="utf-8")
-    return result
-
-
-def _mean(results: dict) -> float:
-    return float(np.mean([results[name]["mean_accuracy"] for name in ORDER]))
-
-
-def _s4(result: dict) -> dict:
-    return result["sessions"][-1]["score"]
-
-
-def _old_worse(new: dict, old: dict) -> int:
-    count = 0
-    for name in ORDER:
-        left = _s4(new[name])
-        right = _s4(old[name])
-        if left["class0_accuracy"] < right["class0_accuracy"] - 1e-8 or left["class1_accuracy"] < right["class1_accuracy"] - 1e-8:
-            count += 1
-    return count
-
-
-def _accept(new: dict, old: dict) -> bool:
-    if _mean(new) < _mean(old) - 1e-8:
-        return False
-    return _old_worse(new, old) < 3
-
-
-def _silhouettes(results: dict) -> list[float]:
-    values = []
-    for name in ORDER:
-        for row in results[name]["sessions"][1:]:
-            if row["silhouette"] is not None:
-                values.append(float(row["silhouette"]))
-    return values
-
-
-def _between_floor(results: dict) -> int:
-    count = 0
-    for name in ORDER:
-        for row in results[name]["sessions"][1:]:
-            score = row["silhouette"]
-            if row["k"] == 1 and score is not None and 0.15 <= float(score) < 0.25:
-                count += 1
-                break
-    return count
-
-
-def _published_old_drop(results: dict) -> int:
-    count = 0
-    for name in ORDER:
-        score = _s4(results[name])
-        published = PUBLISHED[name]
-        if score["class0_accuracy"] < published["c0"] - 1e-8 or score["class1_accuracy"] < published["c1"] - 1e-8:
-            count += 1
-    return count
-
-
-def _line(name: str, result: dict) -> str:
-    cells = []
-    ks = []
-    regs = ["0"]
+def _check_joint(result: dict) -> None:
+    seen: list[int] = []
     for row in result["sessions"]:
-        cells.append(f"{row['score']['accuracy']:.4f}")
-        if row["session"] == 0:
-            continue
-        ks.append("-" if row["k"] is None else str(row["k"]))
-        regs.append(str(row["registered_new"]))
-    last = _s4(result)
-    return (
-        f"| {name} | {' | '.join(cells)} | {result['mean_accuracy']:.4f} | "
-        f"{last['class0_accuracy']:.4f} | {last['class1_accuracy']:.4f} | {','.join(regs)} | {','.join(ks)} |"
+        if "test_y" not in row or "test_pred" not in row:
+            raise RuntimeError(f"session {row.get('session')} has no saved predictions")
+        new_labels = [int(value) for value in row["classes"]]
+        score, _head = joint_accuracies(
+            np.asarray(row["test_y"]),
+            np.asarray(row["test_pred"]),
+            np.asarray(seen, dtype=np.int64),
+            np.asarray(new_labels, dtype=np.int64),
+        )
+        stored = float(row["score"]["accuracy"])
+        fresh = float(score["accuracy"])
+        if not np.isfinite(stored) or not np.isfinite(fresh) or abs(stored - fresh) > 1e-12:
+            raise RuntimeError(
+                f"session {row.get('session')} joint accuracy {fresh} != stored {stored}"
+            )
+        seen.extend(new_labels)
+
+
+def _destination(name: str, seed: int) -> Path:
+    return OUT_DIR / f"s{seed}" / f"m{MEMORY_SLOTS}" / f"{name}.json"
+
+
+def _write_predictions(result: dict, out: Path) -> None:
+    payload = {}
+    for row in result["sessions"]:
+        session = int(row["session"])
+        for key in ARRAY_KEYS:
+            payload[f"s{session}_{key}"] = np.asarray(row.pop(key), dtype=np.int64)
+    pred_path = out.with_name("pred.npz")
+    temporary = pred_path.with_suffix(".writing.npz")
+    with temporary.open("wb") as handle:
+        np.savez_compressed(handle, **payload)
+    temporary.replace(pred_path)
+
+
+def _run_one(name: str, sessions: list[dict], seed: int) -> None:
+    out = _destination(name, seed)
+    pred_path = out.with_name("pred.npz")
+    if out.is_file() and pred_path.is_file():
+        print(f"skip finished {name} seed {seed}", flush=True)
+        return
+    batch = int(KNOBS["batch_size"])
+    while True:
+        cfg = dict(KNOBS)
+        cfg.update(
+            {
+                "dataset": name,
+                "version": "formal",
+                "sessions": sessions,
+                "batch_size": batch,
+                "seed": seed,
+            }
+        )
+        print(f"{name} seed {seed} memory {MEMORY_SLOTS} batch {batch}", flush=True)
+        try:
+            seed_everything(seed)
+            result, _state = run_lifelong(cfg, None)
+            break
+        except RuntimeError as exc:
+            text = str(exc).lower()
+            if ("out of memory" not in text and "memory allocation" not in text) or batch <= 2:
+                raise
+            print(f"{name} seed {seed} OOM at batch {batch}", flush=True)
+            batch //= 2
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+    result.update(
+        {
+            "split": f"mix{seed}",
+            "seed": seed,
+            "memory_slots": MEMORY_SLOTS,
+            "scoring": "joint",
+            "peak_curve": True,
+            "probe": True,
+            "batch_size": batch,
+        }
+    )
+    _check_joint(result)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    _write_predictions(result, out)
+    temporary = out.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(_plain(result), ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(out)
+    accuracies = [float(row["score"]["accuracy"]) for row in result["sessions"]]
+    print(
+        f"ready {name} seed {seed} "
+        + " ".join(f"{value:.4f}" for value in accuracies)
+        + f" avg {float(result['mean_accuracy']):.4f}",
+        flush=True,
     )
 
 
-def _write(log: list[dict], kept_name: str, kept_knobs: dict) -> None:
-    lines = [
-        "# 持久 TS2Vec 十版",
-        "",
-        "一个 TS2Vec 编码器和余弦头。会话 0 的检查点只训一次。后面的版本从该检查点重跑会话 1 到 4。",
-        "变差的改动已退回。对照数字来自 `OpenTFD/ts2vec注册/结果.md`，那里的文件没有改。",
-        "",
-        f"留下的版本是 {kept_name}。相对第一版的改动：`{json.dumps(kept_knobs, ensure_ascii=False)}`。",
-        "",
-    ]
-    for item in log:
-        lines.append(f"## {item['name']} {item['title']}：{item['status']}")
-        lines.append("")
-        lines.append(item["reason"])
-        lines.append("")
-        if item.get("results"):
-            lines.append("| 数据集 | 会话0 | 会话1 | 会话2 | 会话3 | 会话4 | 平均 | 会话4类0 | 会话4类1 | 保留头 | 选出的K |")
-            lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
-            for name in ORDER:
-                lines.append(_line(name, item["results"][name]))
-            lines.append("")
-            lines.append(f"五套平均 { _mean(item['results']):.4f}。")
-            lines.append("")
-    (HERE / "结果.md").write_text("\n".join(lines), encoding="utf-8")
+def _parse(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Formal lifelong run on six datasets.")
+    parser.add_argument("--seeds", type=int, nargs="+", default=DEFAULT_SEEDS, metavar="SEED")
+    parser.add_argument("--datasets", nargs="+", default=list(DATASETS), choices=DATASETS)
+    return parser.parse_args(argv)
 
 
-def main() -> None:
-    started = time.time()
-    _seed(0)
-    sessions = {name: _sessions(name) for name in ORDER}
-    log = []
-    print("v1 baseline", flush=True)
-    v1 = {name: _run_dataset(name, sessions[name], "v1", {}, False) for name in ORDER}
-    log.append({"name": "v1", "title": "基线", "status": "留下", "reason": "第一版，没有对照中的前一版。", "results": v1})
-    kept = v1
-    kept_knobs: dict = {}
-    kept_name = "v1"
-    _write(log, kept_name, kept_knobs)
-    v5_kept = False
-
-    def expired() -> bool:
-        return (time.time() - started) > HOURS * 3600
-
-    menu = [
-        ("v2", "到达包短对比", lambda: float(np.median(_silhouettes(kept))) < 0.15 if _silhouettes(kept) else False, {"arrival_steps": 50}),
-        ("v3", "轮廓下限 0.15", lambda: _between_floor(kept) >= 2, {"sil_floor": 0.15}),
-        ("v4", "0.05 内取最大 k", lambda: True, {"k_rule": "margin"}),
-        ("v5", "原型蒸馏 0.1", lambda: _published_old_drop(kept) >= 3, {"proto_coef": 0.1}),
-        ("v6", "蒸馏系数 0.3", lambda: v5_kept, {"proto_coef": 0.3}),
-        ("v7", "后续轮数 10", lambda: True, {"epochs_s1": 10}),
-        ("v8", "最少样本数 3", lambda: True, {"min_register": 3}),
-        ("v9", "新头随机初始化", lambda: True, {"head_init": "random"}),
-        ("v10", "记忆损失只看旧头", lambda: True, {"memory_old_only": True}),
-    ]
-    for name, title, gate, delta in menu:
-        if expired():
-            log.append({"name": name, "title": title, "status": "未跑", "reason": "8 小时到点。", "results": None})
-            continue
-        if not gate():
-            log.append({"name": name, "title": title, "status": "跳过", "reason": "当前结果对不上这项的触发条件。", "results": None})
-            _write(log, kept_name, kept_knobs)
-            continue
-        trial = dict(kept_knobs)
-        trial.update(delta)
-        print(f"{name} {title} {trial}", flush=True)
-        try:
-            results = {dataset: _run_dataset(dataset, sessions[dataset], name, trial, True) for dataset in ORDER}
-        except Exception:
-            traceback.print_exc()
-            log.append({"name": name, "title": title, "status": "失败", "reason": traceback.format_exc(), "results": None})
-            _write(log, kept_name, kept_knobs)
-            continue
-        if _accept(results, kept):
-            kept = results
-            kept_knobs = trial
-            kept_name = name
-            if name == "v5":
-                v5_kept = True
-            status = "留下"
-            reason = f"五套平均 {_mean(results):.4f}，相对上一留下版本没有退步。"
-        else:
-            status = "退回"
-            reason = f"五套平均 {_mean(results):.4f}，低于留下版本 {_mean(kept):.4f}，或会话 4 旧类在三套以上变差。"
-        log.append({"name": name, "title": title, "status": status, "reason": reason, "results": results})
-        _write(log, kept_name, kept_knobs)
-    _write(log, kept_name, kept_knobs)
+def main(argv: list[str] | None = None) -> None:
+    args = _parse(argv)
+    seeds = [int(seed) for seed in args.seeds]
+    if len(seeds) < 1 or len(set(seeds)) != len(seeds):
+        raise RuntimeError(f"种子至少 1 颗且不能重复，得到 {seeds}")
+    print(
+        f"datasets {', '.join(args.datasets)} seeds {seeds} memory {MEMORY_SLOTS}",
+        flush=True,
+    )
+    for name in args.datasets:
+        x, y = load_dataset(name)
+        if tuple(x.shape[1:]) != SHAPES[name]:
+            raise RuntimeError(f"{name} 形状是 {tuple(x.shape[1:])}")
+        for seed in seeds:
+            sessions = _sessions(name, x, y, seed)
+            for index, session in enumerate(sessions):
+                print(
+                    f"{name} seed {seed} s{index} classes={session['classes']} "
+                    f"train={len(session['train_y'])} test={len(session['test_y'])}",
+                    flush=True,
+                )
+            _run_one(name, sessions, seed)
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+    print("formal run finished", flush=True)
 
 
 if __name__ == "__main__":
