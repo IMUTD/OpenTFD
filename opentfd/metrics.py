@@ -84,6 +84,26 @@ def match_new_heads(y_true: np.ndarray, y_pred: np.ndarray, registered_heads: np
     heads = np.asarray(registered_heads, dtype=np.int64)
     if len(labels) == 0 or len(heads) == 0:
         return {}
+    # #region agent log
+    try:
+        import json as _json
+        import time as _time
+        with open(r"c:\Users\admin\Desktop\workplace\.cursor\debug-ace899.log", "a", encoding="utf-8") as _fh:
+            _fh.write(_json.dumps({
+                "sessionId": "ace899",
+                "hypothesisId": "C",
+                "location": "metrics.py:match_new_heads",
+                "message": "new-class match sees only passed rows and new heads",
+                "data": {
+                    "n_rows": int(len(y_true)),
+                    "true_labels": [int(v) for v in labels.tolist()],
+                    "new_heads": [int(v) for v in heads.tolist()],
+                },
+                "timestamp": int(_time.time() * 1000),
+            }, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+    # #endregion
     label_index = {int(v): i for i, v in enumerate(labels)}
     head_index = {int(v): i for i, v in enumerate(heads)}
     table = np.zeros((len(labels), len(heads)), dtype=np.int64)
@@ -93,6 +113,78 @@ def match_new_heads(y_true: np.ndarray, y_pred: np.ndarray, registered_heads: np
             table[label_index[int(truth)], column] += 1
     row, col = linear_sum_assignment(-table)
     return {int(labels[r]): int(heads[c]) for r, c in zip(row, col) if table[r, c] > 0}
+
+
+def joint_accuracies(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    old_labels: np.ndarray,
+    new_labels: np.ndarray,
+) -> tuple[dict, dict[int, int]]:
+    """One Hungarian match on the whole test packet. Old and new labels only slice that match."""
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    old_labels = np.asarray(old_labels, dtype=np.int64)
+    new_labels = np.asarray(new_labels, dtype=np.int64)
+    labels = np.unique(y_true)
+    preds = np.unique(y_pred)
+    label_index = {int(v): i for i, v in enumerate(labels)}
+    pred_index = {int(v): i for i, v in enumerate(preds)}
+    table = np.zeros((len(labels), len(preds)), dtype=np.int64)
+    for truth, pred in zip(y_true, y_pred):
+        table[label_index[int(truth)], pred_index[int(pred)]] += 1
+    row, col = linear_sum_assignment(-table)
+    label_to_head = {int(labels[r]): int(preds[c]) for r, c in zip(row, col)}
+    correct = np.asarray([label_to_head.get(int(truth)) == int(pred) for truth, pred in zip(y_true, y_pred)])
+    is_old = np.isin(y_true, old_labels) if len(old_labels) else np.zeros(len(y_true), dtype=bool)
+    is_new = np.isin(y_true, new_labels) if len(new_labels) else np.zeros(len(y_true), dtype=bool)
+    # #region agent log
+    try:
+        import json as _json
+        import time as _time
+        with open(r"c:\Users\admin\Desktop\workplace\.cursor\debug-ace899.log", "a", encoding="utf-8") as _fh:
+            _fh.write(_json.dumps({
+                "sessionId": "ace899",
+                "runId": "post-fix",
+                "hypothesisId": "A",
+                "location": "metrics.py:joint_accuracies",
+                "message": "one match on the whole test packet before any old/new slice",
+                "data": {
+                    "n_test": int(len(y_true)),
+                    "n_true_labels": int(len(labels)),
+                    "n_pred_heads": int(len(preds)),
+                    "split_before_match": False,
+                    "accuracy": float(correct.mean()) if len(y_true) else float("nan"),
+                    "n_old_rows_after": int(is_old.sum()),
+                    "n_new_rows_after": int(is_new.sum()),
+                },
+                "timestamp": int(_time.time() * 1000),
+            }, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+    # #endregion
+
+    def _issued(label: int) -> float:
+        head = label_to_head.get(label)
+        if head is None:
+            return float("nan")
+        mask = y_true == label
+        if not mask.any():
+            return float("nan")
+        return float((y_pred[mask] == head).mean())
+
+    total = len(y_true)
+    score = {
+        "accuracy": float(correct.mean()) if total else float("nan"),
+        "known_accuracy": float(correct[is_old].mean()) if is_old.any() else float("nan"),
+        "new_accuracy": float(correct[is_new].mean()) if is_new.any() else float("nan"),
+        "class0_accuracy": _issued(0),
+        "class1_accuracy": _issued(1),
+        "n_test": int(total),
+        "n_old": int(is_old.sum()),
+        "n_new": int(is_new.sum()),
+    }
+    return score, label_to_head
 
 
 def session_accuracies(
@@ -110,6 +202,29 @@ def session_accuracies(
     new_labels = np.asarray(new_labels, dtype=np.int64)
     is_old = np.isin(y_true, old_labels) if len(old_labels) else np.zeros(len(y_true), dtype=bool)
     is_new = np.isin(y_true, new_labels) if len(new_labels) else np.zeros(len(y_true), dtype=bool)
+    # #region agent log
+    try:
+        import json as _json
+        import time as _time
+        with open(r"c:\Users\admin\Desktop\workplace\.cursor\debug-ace899.log", "a", encoding="utf-8") as _fh:
+            _fh.write(_json.dumps({
+                "sessionId": "ace899",
+                "hypothesisId": "A",
+                "location": "metrics.py:session_accuracies",
+                "message": "score splits test rows by true class",
+                "data": {
+                    "n_test": int(len(y_true)),
+                    "n_old_rows": int(is_old.sum()),
+                    "n_new_rows": int(is_new.sum()),
+                    "old_labels": [int(v) for v in old_labels.tolist()],
+                    "new_labels": [int(v) for v in new_labels.tolist()],
+                    "n_new_heads": int(len(new_heads)),
+                },
+                "timestamp": int(_time.time() * 1000),
+            }, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+    # #endregion
     if is_old.any():
         old_correct = np.asarray(
             [int(label_to_head.get(int(truth), -1)) == int(pred) for truth, pred in zip(y_true[is_old], y_pred[is_old])]

@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+
 import copy
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -12,7 +17,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from sklearn.cluster import KMeans
-from sklearn.metrics import adjusted_rand_score, pairwise_distances, silhouette_score
+from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score, pairwise_distances, silhouette_score
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "opentfd"))
@@ -22,8 +27,23 @@ sys.path.insert(0, str(ROOT / "cluster_bench" / "third_party" / "TS2Vec"))
 from augment import augment_view  # noqa: E402
 from losses import class_mean_ce, prototype_loss, supervised_contrastive  # noqa: E402
 from memory import mes_indices  # noqa: E402
-from metrics import leak_in, match_new_heads, session_accuracies  # noqa: E402
+from metrics import joint_accuracies, leak_in  # noqa: E402
 from ts2vec import TS2Vec  # noqa: E402
+
+
+def seed_everything(seed: int) -> None:
+    """Pin Python, NumPy, PyTorch, and CUDA to one seed."""
+    seed = int(seed)
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    torch.use_deterministic_algorithms(True)
 
 
 def to_ntc(x: np.ndarray) -> np.ndarray:
@@ -72,6 +92,101 @@ def peak_curve(x_ntc: np.ndarray) -> np.ndarray:
             curve[index] += height * np.exp(-0.5 * ((grid - bin_index) / sigma) ** 2)
     norm = np.linalg.norm(curve, axis=1, keepdims=True)
     return (curve / np.clip(norm, 1e-6, None)).astype(np.float32)
+
+
+def _per_class(y_true: np.ndarray, y_pred: np.ndarray, head_map: dict[int, int]) -> dict[str, float]:
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    scores = {}
+    for label in sorted(int(value) for value in np.unique(y_true)):
+        mask = y_true == label
+        head = head_map.get(label)
+        scores[str(label)] = 0.0 if head is None else float((y_pred[mask] == int(head)).mean())
+    return scores
+
+
+def _purity(labels: np.ndarray, truth: np.ndarray) -> float:
+    labels = np.asarray(labels)
+    truth = np.asarray(truth, dtype=np.int64)
+    if len(truth) == 0:
+        return float("nan")
+    hit = 0
+    for cluster in np.unique(labels):
+        chosen = truth[labels == cluster]
+        if len(chosen):
+            hit += int(np.bincount(chosen).max())
+    return float(hit / len(truth))
+
+
+def _cluster_quality(labels: np.ndarray, train_y: np.ndarray, new_classes: list[int]) -> dict:
+    labels = np.asarray(labels, dtype=np.int64)
+    train_y = np.asarray(train_y, dtype=np.int64)
+
+    def pack(mask: np.ndarray) -> dict:
+        count = int(mask.sum())
+        if count < 2:
+            return {"ari": None, "nmi": None, "purity": None, "n": count}
+        lab = labels[mask]
+        truth = train_y[mask]
+        return {
+            "ari": float(adjusted_rand_score(truth, lab)),
+            "nmi": float(normalized_mutual_info_score(truth, lab)),
+            "purity": _purity(lab, truth),
+            "n": count,
+        }
+
+    valid = labels >= 0
+    new_mask = valid & np.isin(train_y, np.asarray(new_classes, dtype=np.int64))
+    return {"all": pack(valid), "new": pack(new_mask)}
+
+
+def _forgetting(rows: list[dict]) -> dict[str, float]:
+    first: dict[str, float] = {}
+    last: dict[str, float] = {}
+    for row in rows:
+        for label, accuracy in (row.get("per_class") or {}).items():
+            if label not in first:
+                first[label] = float(accuracy)
+            last[label] = float(accuracy)
+    return {label: float(first[label] - last[label]) for label in first}
+
+
+def _saved_predictions(
+    test_y: np.ndarray,
+    test_pred: np.ndarray,
+    head_map: dict[int, int],
+    arrival_y: np.ndarray,
+    arrival_cluster: np.ndarray,
+    arrival_pred: np.ndarray,
+    new_classes: list[int] | None,
+) -> dict:
+    per_class = _per_class(test_y, test_pred, head_map)
+    fields = {
+        "per_class": per_class,
+        "macro_accuracy": float(np.mean(list(per_class.values()))) if per_class else float("nan"),
+        "head_map": {str(int(label)): int(head) for label, head in sorted(head_map.items())},
+        "test_y": np.asarray(test_y, dtype=np.int64),
+        "test_pred": np.asarray(test_pred, dtype=np.int64),
+        "arrival_y": np.asarray(arrival_y, dtype=np.int64),
+        "arrival_cluster": np.asarray(arrival_cluster, dtype=np.int64),
+        "arrival_pred": np.asarray(arrival_pred, dtype=np.int64),
+    }
+    if new_classes is not None and len(fields["arrival_cluster"]):
+        fields["cluster_quality"] = _cluster_quality(fields["arrival_cluster"], fields["arrival_y"], new_classes)
+    return fields
+
+
+def _format_per_class(per_class: dict[str, float]) -> str:
+    return " ".join(f"{label}:{accuracy:.3f}" for label, accuracy in per_class.items())
+
+
+def _fmt_score(value) -> str:
+    if value is None:
+        return "nan"
+    number = float(value)
+    if not np.isfinite(number):
+        return "nan"
+    return f"{number:.4f}"
 
 
 def _cluster_bands(labels: np.ndarray, train_y: np.ndarray) -> list[dict]:
@@ -137,12 +252,12 @@ class Bundle:
     def encoder(self) -> nn.Module:
         return self.ts.net.module
 
-    def contrast(self, x_ntc: np.ndarray, steps: int | None = None) -> None:
+    def contrast(self, x_ntc: np.ndarray, steps: int | None = None, seed: int | None = None) -> None:
         if steps is None:
-            self.ts.fit(x_ntc, verbose=False)
+            self.ts.fit(x_ntc, verbose=False, seed=seed)
             return
         self.ts._net.load_state_dict(self.encoder.state_dict())
-        self.ts.fit(x_ntc, n_iters=self.ts.n_iters + int(steps), verbose=False)
+        self.ts.fit(x_ntc, n_iters=self.ts.n_iters + int(steps), verbose=False, seed=seed)
         self.encoder.load_state_dict(self.ts._net.state_dict())
 
     def embed(self, x_ntc: torch.Tensor) -> torch.Tensor:
@@ -437,12 +552,13 @@ def _backward_proto(bundle, memory, memory_y, prototypes, chunk, coef) -> torch.
 
 def probe_features(arrival_ntc: np.ndarray, device, seed: int, depth: int = 10, peak_curve_on: bool = False) -> np.ndarray:
     """A disposable TS2Vec. Only its pooled vectors are kept."""
-    torch.manual_seed(int(seed))
+    seed = int(seed)
+    seed_everything(seed)
     probe = TS2Vec(
         input_dims=int(arrival_ntc.shape[-1]), output_dims=320, hidden_dims=64, depth=int(depth),
         device=device, lr=0.001, batch_size=16,
     )
-    probe.fit(np.asarray(arrival_ntc, dtype=np.float32), verbose=False)
+    probe.fit(np.asarray(arrival_ntc, dtype=np.float32), verbose=False, seed=seed)
     raw = probe.encode(np.asarray(arrival_ntc, dtype=np.float32), encoding_window="full_series")
     if torch.is_tensor(raw):
         raw = raw.detach().cpu().numpy()
@@ -617,6 +733,7 @@ def _align_epoch(bundle, arrival, targets, memory_x, memory_y, batch_size, seed,
 
 
 def _train(bundle, memory_x, memory_y, arrival_x, targets, epochs, batch_size, seed, chunk, proto_coef, prototypes, old_only, joint_step=False, orthogonal=False, n_old=0):
+    seed_everything(int(seed))
     params = list(bundle.encoder.parameters()) + list(bundle.head.parameters())
     optimizer = torch.optim.AdamW(params, lr=1e-3, weight_decay=1e-4)
     memory = torch.as_tensor(memory_x, dtype=torch.float32, device=bundle.device)
@@ -709,14 +826,16 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
     use_peak = bool(cfg.get("peak_curve", False))
     curve_dim = int(x0.shape[1] // 2) if use_peak else 0
     curve_scale = float(cfg.get("curve_scale", 1.0))
-    torch.manual_seed(cfg["seed"])
+    seed_everything(int(cfg["seed"]))
+    save_predictions = bool(cfg.get("save_predictions"))
+    pred0 = None
     if s0_state is None:
         bundle = Bundle(
             channels, len(classes0), device, cfg.get("scale", 10.0), depth,
             peak_curve=use_peak, curve_dim=curve_dim, curve_scale=curve_scale,
         )
         print(f"session 0 contrast n {len(x0)} size {x0.size}", flush=True)
-        bundle.contrast(x0)
+        bundle.contrast(x0, seed=int(cfg["seed"]))
         y0 = np.asarray([classes0.index(int(v)) for v in first["train_y"]], dtype=np.int64)
         _train(
             bundle, x0, y0, None, None, int(cfg["epochs_s0"]), int(cfg["batch_size"]),
@@ -724,9 +843,9 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
         )
         label_to_head = {label: index for index, label in enumerate(classes0)}
         pred0 = predict(bundle, to_ntc(first["test_x"]), chunk)
-        score0 = session_accuracies(
-            first["test_y"], pred0, label_to_head,
-            np.asarray(classes0, dtype=np.int64), np.asarray([], dtype=np.int64), np.asarray([], dtype=np.int64),
+        score0, head0 = joint_accuracies(
+            first["test_y"], pred0,
+            np.asarray([], dtype=np.int64), np.asarray(classes0, dtype=np.int64),
         )
         memory_x, memory_y, quota = select_memory(bundle, x0, y0, int(cfg["memory_slots"]), chunk)
         s0_state = {
@@ -758,10 +877,24 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
         memory_x = s0_state["memory_x"]
         memory_y = s0_state["memory_y"]
         quota = s0_state["quota"]
-        label_to_head = dict(s0_state["label_to_head"])
         score0 = s0_state["score0"]
+    if save_predictions and pred0 is None:
+        pred0 = predict(bundle, to_ntc(first["test_x"]), chunk)
+        score0, head0 = joint_accuracies(
+            first["test_y"], pred0,
+            np.asarray([], dtype=np.int64), np.asarray(classes0, dtype=np.int64),
+        )
+    saved0 = {}
+    if save_predictions:
+        saved0 = _saved_predictions(
+            first["test_y"], pred0, head0,
+            first["train_y"], np.full(len(first["train_y"]), -1, dtype=np.int64),
+            np.full(len(first["train_y"]), -1, dtype=np.int64), None,
+        )
+        print(f"session 0 per-class {_format_per_class(saved0['per_class'])}", flush=True)
     print(
-        f"session 0 acc {score0['accuracy']:.4f} class0 {score0['class0_accuracy']:.4f} class1 {score0['class1_accuracy']:.4f}",
+        f"session 0 acc {score0['accuracy']:.4f} known {_fmt_score(score0['known_accuracy'])} "
+        f"new {_fmt_score(score0['new_accuracy'])}",
         flush=True,
     )
     teacher = None
@@ -779,18 +912,20 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
         "k": None,
         "silhouette": None,
         "scores": {},
+        **saved0,
     }]
     minimum = int(cfg["min_register"])
     for index, session in enumerate(sessions[1:], start=1):
         arrival = to_ntc(session["train_x"])
         n_old = int(bundle.head.weight.shape[0])
         found = {"k": 0, "silhouette": None, "scores": {}, "labels": np.zeros(len(arrival), dtype=np.int64)}
+        band_labels = found["labels"]
         targets = None
         closable = None
         if len(arrival) >= 5 and cfg.get("cluster_register", True):
             if int(cfg.get("arrival_steps", 0)) > 0 and not cfg.get("probe"):
                 print(f"session {index} arrival contrast {cfg['arrival_steps']}", flush=True)
-                bundle.contrast(arrival, int(cfg["arrival_steps"]))
+                bundle.contrast(arrival, int(cfg["arrival_steps"]), seed=int(cfg["seed"]) + index)
             if cfg.get("cluster_raw"):
                 print(f"session {index} raw window", flush=True)
                 features_np = np.asarray(arrival, dtype=np.float32).reshape(len(arrival), -1)
@@ -848,24 +983,37 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
             registered = np.asarray([], dtype=np.int64)
             fresh_x = np.zeros((0, *arrival.shape[1:]), dtype=np.float32)
             fresh_y = np.zeros(0, dtype=np.int64)
-            packet_pred = np.zeros(len(arrival), dtype=np.int64)
+            packet_pred = np.full(len(arrival), -1, dtype=np.int64)
         else:
             registered, fresh_x, fresh_y = _confirm(bundle, arrival, targets, minimum, chunk, closable)
             packet_pred = predict(bundle, arrival, chunk)
         test_pred = predict(bundle, to_ntc(session["test_x"]), chunk)
-        new_rows = np.isin(session["test_y"], np.asarray(session["classes"], dtype=np.int64))
-        issued = match_new_heads(session["test_y"][new_rows], test_pred[new_rows], registered)
-        score = session_accuracies(
-            session["test_y"], test_pred, label_to_head,
-            np.asarray(seen, dtype=np.int64), np.asarray(session["classes"], dtype=np.int64), registered,
+        score, head_now = joint_accuracies(
+            session["test_y"], test_pred,
+            np.asarray(seen, dtype=np.int64), np.asarray(session["classes"], dtype=np.int64),
         )
         leaked = leak_in(session["train_y"], packet_pred, np.asarray(seen), n_old) if targets is not None else float("nan")
+        saved = {}
+        if save_predictions:
+            saved = _saved_predictions(
+                session["test_y"], test_pred, head_now,
+                session["train_y"], band_labels, packet_pred, [int(v) for v in session["classes"]],
+            )
+            fresh = saved["cluster_quality"]["new"]
+            print(
+                f"session {index} per-class {_format_per_class(saved['per_class'])}",
+                flush=True,
+            )
+            print(
+                f"session {index} cluster new ari {_fmt_score(fresh['ari'])} "
+                f"nmi {_fmt_score(fresh['nmi'])} purity {_fmt_score(fresh['purity'])}",
+                flush=True,
+            )
         print(
-            f"session {index} acc {score['accuracy']:.4f} class0 {score['class0_accuracy']:.4f} "
-            f"class1 {score['class1_accuracy']:.4f} registered {len(registered)}",
+            f"session {index} acc {score['accuracy']:.4f} known {_fmt_score(score['known_accuracy'])} "
+            f"new {_fmt_score(score['new_accuracy'])} registered {len(registered)}",
             flush=True,
         )
-        label_to_head.update(issued)
         active = [head for head in range(int(bundle.head.weight.shape[0])) if float(bundle.head.open[head]) > 0]
         memory_x, memory_y, quota = requota(bundle, memory_x, memory_y, fresh_x, fresh_y, active, int(cfg["memory_slots"]), chunk)
         row = {
@@ -878,6 +1026,7 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
             "scores": found.get("scores") or {},
             "max_cluster": int(np.bincount(np.asarray(found["labels"], dtype=np.int64)[np.asarray(found["labels"]) >= 0]).max()) if np.any(np.asarray(found.get("labels", [])) >= 0) else 0,
             "leak_in": leaked,
+            **saved,
         }
         if (use_peak or cfg.get("report_bands")) and targets is not None:
             row["cluster_bands"] = _cluster_bands(band_labels, session["train_y"])
@@ -892,5 +1041,9 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
         "mean_accuracy": float(np.mean(accuracies)),
         "memory_quota_last": int(quota),
     }
+    if save_predictions:
+        result["forgetting"] = _forgetting(rows)
+        result["mean_forgetting"] = float(np.mean(list(result["forgetting"].values()))) if result["forgetting"] else float("nan")
+        print(f"forget mean {_fmt_score(result['mean_forgetting'])}", flush=True)
     print("mean " + " ".join(f"{value:.4f}" for value in accuracies) + f" avg {result['mean_accuracy']:.4f}", flush=True)
     return result, s0_state
