@@ -159,6 +159,7 @@ def _saved_predictions(
     arrival_cluster: np.ndarray,
     arrival_pred: np.ndarray,
     new_classes: list[int] | None,
+    arrival_gate: np.ndarray | None = None,
 ) -> dict:
     per_class = _per_class(test_y, test_pred, head_map)
     fields = {
@@ -171,6 +172,8 @@ def _saved_predictions(
         "arrival_cluster": np.asarray(arrival_cluster, dtype=np.int64),
         "arrival_pred": np.asarray(arrival_pred, dtype=np.int64),
     }
+    if arrival_gate is not None:
+        fields["arrival_gate"] = np.asarray(arrival_gate, dtype=np.int64)
     if new_classes is not None and len(fields["arrival_cluster"]):
         fields["cluster_quality"] = _cluster_quality(fields["arrival_cluster"], fields["arrival_y"], new_classes)
     return fields
@@ -335,21 +338,57 @@ def partition(features: np.ndarray, m_max: int, seed: int, floor: float, rule: s
     return {"k": int(chosen[0]), "silhouette": float(chosen[1]), "scores": scores, "labels": chosen[2].astype(np.int64)}
 
 
-def select_memory(bundle: Bundle, x_ntc: np.ndarray, y: np.ndarray, total_slots: int, chunk: int):
+def partition_fixed(features: np.ndarray, true_k: int, m_max: int, seed: int) -> dict:
+    """Cluster with a given class count. The count is not chosen from silhouette."""
+    n = len(features)
+    asked = int(true_k)
+    if n < 5 or m_max < 1:
+        return {
+            "k": 0, "silhouette": None, "scores": {},
+            "labels": np.zeros(n, dtype=np.int64), "oracle_k": asked,
+        }
+    upper = min(int(m_max), n - 1)
+    used = min(max(asked, 1), upper)
+    if used < 2:
+        return {
+            "k": 1, "silhouette": None, "scores": {},
+            "labels": np.zeros(n, dtype=np.int64), "oracle_k": asked,
+        }
+    labels = KMeans(n_clusters=used, n_init=1, random_state=seed, max_iter=300).fit_predict(features).astype(np.int64)
+    distances = pairwise_distances(np.asarray(features, dtype=np.float64), metric="euclidean")
+    try:
+        score = float(silhouette_score(distances, labels, metric="precomputed"))
+    except ValueError:
+        score = None
+    return {
+        "k": used,
+        "silhouette": score,
+        "scores": {} if score is None else {str(used): score},
+        "labels": labels,
+        "oracle_k": asked,
+    }
+
+
+def select_memory(bundle: Bundle, x_ntc: np.ndarray, y: np.ndarray, total_slots: int, chunk: int, mes_mode: str = "far", seed: int = 0):
     n_classes = max(int(y.max()) + 1, 1) if len(y) else 1
     quota = max(1, math.ceil(total_slots / n_classes))
     features = embed_numpy(bundle, x_ntc, chunk)
+    rng = np.random.RandomState(int(seed))
     kept_x, kept_y = [], []
     for class_id in sorted(set(int(v) for v in y.tolist())):
         index = np.flatnonzero(y == class_id)
-        take = index[mes_indices(features[index].to(bundle.device), quota)]
+        take = index[mes_indices(features[index].to(bundle.device), quota, mes_mode, rng)]
         kept_x.append(x_ntc[take])
         kept_y.append(np.full(len(take), class_id, dtype=np.int64))
     return np.concatenate(kept_x), np.concatenate(kept_y), quota
 
 
-def requota(bundle, memory_x, memory_y, fresh_x, fresh_y, active, total_slots, chunk):
-    quota = max(1, math.ceil(total_slots / max(len(active), 1)))
+def requota(bundle, memory_x, memory_y, fresh_x, fresh_y, active, total_slots, chunk, mes_mode: str = "far", seed: int = 0, fixed_quota: int | None = None):
+    if fixed_quota is None:
+        quota = max(1, math.ceil(total_slots / max(len(active), 1)))
+    else:
+        quota = max(1, int(fixed_quota))
+    rng = np.random.RandomState(int(seed))
     kept_x, kept_y = [], []
     for head in active:
         parts = []
@@ -364,7 +403,7 @@ def requota(bundle, memory_x, memory_y, fresh_x, fresh_y, active, total_slots, c
         if not parts:
             continue
         pool = np.concatenate(parts, axis=0)
-        take = mes_indices(embed_numpy(bundle, pool, chunk).to(bundle.device), quota)
+        take = mes_indices(embed_numpy(bundle, pool, chunk).to(bundle.device), quota, mes_mode, rng)
         kept_x.append(pool[take])
         kept_y.append(np.full(len(take), int(head), dtype=np.int64))
     if not kept_x:
@@ -479,6 +518,23 @@ def _confirm(bundle, x_ntc, targets, minimum, chunk, closable=None):
     return np.asarray(kept, dtype=np.int64), empty_x, np.zeros(0, dtype=np.int64)
 
 
+def _keep_assigned(x_ntc, targets):
+    """Keep every pseudo-labeled window and leave heads open."""
+    targets = np.asarray(targets, dtype=np.int64)
+    positive = sorted(set(int(v) for v in targets.tolist() if int(v) >= 0))
+    kept, fresh_x, fresh_y = [], [], []
+    for head in positive:
+        chosen = targets == head
+        count = int(chosen.sum())
+        kept.append(head)
+        fresh_x.append(x_ntc[chosen])
+        fresh_y.append(np.full(count, head, dtype=np.int64))
+    empty_x = np.zeros((0, *x_ntc.shape[1:]), dtype=np.float32)
+    if fresh_x:
+        return np.asarray(kept, dtype=np.int64), np.concatenate(fresh_x), np.concatenate(fresh_y)
+    return np.asarray(kept, dtype=np.int64), empty_x, np.zeros(0, dtype=np.int64)
+
+
 def _prototypes(teacher: nn.Module, bundle: Bundle, memory_x, memory_y, n_heads: int, chunk: int) -> torch.Tensor:
     holder = Bundle.__new__(Bundle)
     holder.device = bundle.device
@@ -509,19 +565,23 @@ def _prototypes(teacher: nn.Module, bundle: Bundle, memory_x, memory_y, n_heads:
     return torch.stack(rows, dim=0)
 
 
-def _backward_class_mean(bundle, memory, labels, columns, chunk) -> torch.Tensor:
+def _backward_class_mean(bundle, memory, labels, columns, chunk, sample_ce: bool = False) -> torch.Tensor:
     host = labels.detach().cpu().numpy()
     counts = {int(c): int(np.sum(host == c)) for c in np.unique(host)}
     n_classes = max(len(counts), 1)
+    total_windows = max(len(memory), 1)
     total = 0.0
     for start in range(0, len(memory), chunk):
         y = labels[start : start + chunk]
         logits = bundle.logits(memory[start : start + chunk], columns)
-        loss = logits.sum() * 0.0
-        for class_id in y.unique().tolist():
-            mask = y == class_id
-            part = F.cross_entropy(logits[mask], y[mask], reduction="sum")
-            loss = loss + part / counts[int(class_id)] / n_classes
+        if sample_ce:
+            loss = F.cross_entropy(logits, y, reduction="sum") / total_windows
+        else:
+            loss = logits.sum() * 0.0
+            for class_id in y.unique().tolist():
+                mask = y == class_id
+                part = F.cross_entropy(logits[mask], y[mask], reduction="sum")
+                loss = loss + part / counts[int(class_id)] / n_classes
         loss.backward()
         total += float(loss.detach())
     return torch.tensor(total)
@@ -732,7 +792,7 @@ def _align_epoch(bundle, arrival, targets, memory_x, memory_y, batch_size, seed,
     print("align contrast one epoch", flush=True)
 
 
-def _train(bundle, memory_x, memory_y, arrival_x, targets, epochs, batch_size, seed, chunk, proto_coef, prototypes, old_only, joint_step=False, orthogonal=False, n_old=0):
+def _train(bundle, memory_x, memory_y, arrival_x, targets, epochs, batch_size, seed, chunk, proto_coef, prototypes, old_only, joint_step=False, orthogonal=False, n_old=0, orthogonal_each_step=True, sample_ce=False, replay=True):
     seed_everything(int(seed))
     params = list(bundle.encoder.parameters()) + list(bundle.head.parameters())
     optimizer = torch.optim.AdamW(params, lr=1e-3, weight_decay=1e-4)
@@ -762,19 +822,27 @@ def _train(bundle, memory_x, memory_y, arrival_x, targets, epochs, batch_size, s
             for start in range(0, n_arrival, batch_size):
                 chosen = order[start : start + batch_size]
                 optimizer.zero_grad()
-                loss_ce = _backward_class_mean(bundle, memory, memory_label, old_columns, chunk)
-                loss_proto = loss_ce.new_zeros(())
-                if proto_coef > 0 and prototypes is not None:
-                    loss_proto = _backward_proto(bundle, memory, memory_y, prototypes, chunk, proto_coef)
+                updated = False
+                if replay:
+                    loss_ce = _backward_class_mean(bundle, memory, memory_label, old_columns, chunk, sample_ce)
+                    loss_proto = loss_ce.new_zeros(())
+                    if proto_coef > 0 and prototypes is not None:
+                        loss_proto = _backward_proto(bundle, memory, memory_y, prototypes, chunk, proto_coef)
+                    updated = True
+                else:
+                    loss_ce = bundle.head.weight.new_zeros(())
+                    loss_proto = bundle.head.weight.new_zeros(())
                 keep = head_target[chosen] >= 0
                 if np.any(keep):
                     goal = torch.as_tensor(head_target[chosen[keep]], dtype=torch.long, device=bundle.device)
                     batch = arrival[torch.as_tensor(chosen[keep], device=bundle.device)]
-                    loss_new_t = _backward_class_mean(bundle, batch, goal, None, chunk)
+                    loss_new_t = _backward_class_mean(bundle, batch, goal, None, chunk, sample_ce)
                     loss_new += float(loss_new_t.detach())
-                optimizer.step()
-                if orthogonal:
-                    _project_new_heads(bundle.head, n_old)
+                    updated = True
+                if updated:
+                    optimizer.step()
+                    if orthogonal and orthogonal_each_step:
+                        _project_new_heads(bundle.head, n_old)
                 loss_ce_sum += float(loss_ce.detach())
                 loss_proto_sum += float(loss_proto.detach())
                 steps += 1
@@ -785,14 +853,18 @@ def _train(bundle, memory_x, memory_y, arrival_x, targets, epochs, batch_size, s
                 "new": loss_new,
             }
         else:
-            optimizer.zero_grad()
-            loss_ce = _backward_class_mean(bundle, memory, memory_label, old_columns, chunk)
-            loss_proto = loss_ce.new_zeros(())
-            if proto_coef > 0 and prototypes is not None:
-                loss_proto = _backward_proto(bundle, memory, memory_y, prototypes, chunk, proto_coef)
-            optimizer.step()
-            if orthogonal:
-                _project_new_heads(bundle.head, n_old)
+            if replay:
+                optimizer.zero_grad()
+                loss_ce = _backward_class_mean(bundle, memory, memory_label, old_columns, chunk, sample_ce)
+                loss_proto = loss_ce.new_zeros(())
+                if proto_coef > 0 and prototypes is not None:
+                    loss_proto = _backward_proto(bundle, memory, memory_y, prototypes, chunk, proto_coef)
+                optimizer.step()
+                if orthogonal and orthogonal_each_step:
+                    _project_new_heads(bundle.head, n_old)
+            else:
+                loss_ce = bundle.head.weight.new_zeros(())
+                loss_proto = bundle.head.weight.new_zeros(())
             loss_new = 0.0
             if arrival is not None:
                 order = rng.permutation(n_arrival)
@@ -804,14 +876,388 @@ def _train(bundle, memory_x, memory_y, arrival_x, targets, epochs, batch_size, s
                     optimizer.zero_grad()
                     goal = torch.as_tensor(head_target[chosen[keep]], dtype=torch.long, device=bundle.device)
                     batch = arrival[torch.as_tensor(chosen[keep], device=bundle.device)]
-                    loss_new_t = _backward_class_mean(bundle, batch, goal, None, chunk)
+                    loss_new_t = _backward_class_mean(bundle, batch, goal, None, chunk, sample_ce)
                     optimizer.step()
-                    if orthogonal:
+                    if orthogonal and orthogonal_each_step:
                         _project_new_heads(bundle.head, n_old)
                     loss_new += float(loss_new_t.detach())
             last = {"epoch": epoch, "ce": float(loss_ce.detach()), "proto": float(loss_proto.detach()), "new": loss_new}
         print(f"epoch {epoch:03d} ce {last['ce']:.4f} proto {last['proto']:.4f} new {last['new']:.4f}", flush=True)
     return last
+
+
+KNN_K = 5
+
+
+def _clip_cosine(values: np.ndarray) -> np.ndarray:
+    return np.clip(np.asarray(values, dtype=np.float64), -1.0, 1.0)
+
+
+def _head_matrix(bundle: Bundle) -> tuple[np.ndarray, np.ndarray]:
+    weight = bundle.head.weight.detach().float().cpu().numpy().astype(np.float64)
+    opened = bundle.head.open.detach().cpu().numpy()
+    ids, rows = [], []
+    for index in range(len(weight)):
+        if float(opened[index]) <= 0:
+            continue
+        norm = float(np.linalg.norm(weight[index]))
+        if norm <= 0.0:
+            continue
+        ids.append(index)
+        rows.append(weight[index] / norm)
+    if not rows:
+        return np.zeros(0, dtype=np.int64), np.zeros((0, weight.shape[1]), dtype=np.float64)
+    return np.asarray(ids, dtype=np.int64), np.stack(rows, axis=0)
+
+
+def _filter_memory(memory_z: np.ndarray, memory_y: np.ndarray, head_ids: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    memory_y = np.asarray(memory_y, dtype=np.int64)
+    if len(memory_y) == 0:
+        return memory_z[:0], memory_y
+    allowed = {int(value) for value in np.asarray(head_ids).tolist()}
+    keep = np.asarray([int(value) in allowed for value in memory_y.tolist()], dtype=bool)
+    return np.asarray(memory_z, dtype=np.float64)[keep], memory_y[keep]
+
+
+def _argmax_heads(arrival_z: np.ndarray, head_ids: np.ndarray, head_w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    order = np.argsort(head_ids, kind="mergesort")
+    head_ids = head_ids[order]
+    head_w = head_w[order]
+    dots = _clip_cosine(np.asarray(arrival_z, dtype=np.float64) @ head_w.T)
+    slot = np.argmax(dots, axis=1)
+    scores = dots[np.arange(len(arrival_z)), slot]
+    return scores, head_ids[slot]
+
+
+def _open_ids(bundle: Bundle, start: int = 0, end: int | None = None) -> list[int]:
+    opened = bundle.head.open.detach().cpu().numpy()
+    stop = len(opened) if end is None else end
+    return [index for index in range(start, stop) if float(opened[index]) > 0]
+
+
+def gate_cosine(arrival_z: np.ndarray, memory_z: np.ndarray, memory_y: np.ndarray, head_ids: np.ndarray, head_w: np.ndarray) -> tuple[np.ndarray, dict]:
+    targets = np.full(len(arrival_z), -1, dtype=np.int64)
+    info = {"tau": None, "known_fraction": 0.0}
+    if len(arrival_z) == 0 or len(head_ids) == 0 or len(memory_z) == 0:
+        return targets, info
+    mus = []
+    memory_z = np.asarray(memory_z, dtype=np.float64)
+    memory_y = np.asarray(memory_y, dtype=np.int64)
+    for head, row in zip(head_ids.tolist(), head_w):
+        member = memory_z[memory_y == int(head)]
+        if len(member) == 0:
+            continue
+        mus.append(float(_clip_cosine(member @ row).mean()))
+    if not mus:
+        return targets, info
+    tau = float(min(mus))
+    scores, chosen = _argmax_heads(arrival_z, head_ids, head_w)
+    known = scores >= tau
+    targets[known] = chosen[known]
+    info["tau"] = tau
+    info["known_fraction"] = float(known.mean())
+    return targets, info
+
+
+def gate_center(arrival_z: np.ndarray, memory_z: np.ndarray, memory_y: np.ndarray) -> tuple[np.ndarray, dict]:
+    targets = np.full(len(arrival_z), -1, dtype=np.int64)
+    info = {"radii": {}, "max_radius": None, "n_overlap": 0, "known_fraction": 0.0}
+    if len(arrival_z) == 0 or len(memory_z) == 0:
+        return targets, info
+    memory_z = np.asarray(memory_z, dtype=np.float64)
+    memory_y = np.asarray(memory_y, dtype=np.int64)
+    heads, centers, radii = [], [], []
+    for head in sorted(set(int(value) for value in memory_y.tolist())):
+        member = memory_z[memory_y == head]
+        center = member.mean(axis=0)
+        norm = float(np.linalg.norm(center))
+        if norm <= 0.0:
+            continue
+        center = center / norm
+        distance = 1.0 - _clip_cosine(member @ center)
+        heads.append(head)
+        centers.append(center)
+        radii.append(float(distance.max()) if len(member) else 0.0)
+    if not heads:
+        return targets, info
+    center_m = np.stack(centers, axis=0)
+    distance = 1.0 - _clip_cosine(np.asarray(arrival_z, dtype=np.float64) @ center_m.T)
+    radius = np.asarray(radii, dtype=np.float64)
+    overlap = 0
+    for index in range(len(arrival_z)):
+        inside = [slot for slot, value in enumerate(distance[index]) if float(value) <= float(radius[slot])]
+        if len(inside) >= 2:
+            overlap += 1
+        if not inside:
+            continue
+        slot = min(inside, key=lambda item: (float(distance[index, item]), heads[item]))
+        targets[index] = int(heads[slot])
+    info["radii"] = {str(head): float(value) for head, value in zip(heads, radii)}
+    info["max_radius"] = float(max(radii))
+    info["n_overlap"] = int(overlap)
+    info["known_fraction"] = float(np.mean(targets >= 0))
+    return targets, info
+
+
+def _neighbor_order(similarity: np.ndarray, banned: int | None = None) -> np.ndarray:
+    order = np.lexsort((np.arange(len(similarity)), -np.asarray(similarity, dtype=np.float64)))
+    if banned is None:
+        return order
+    return order[order != int(banned)]
+
+
+def gate_knn(arrival_z: np.ndarray, memory_z: np.ndarray, memory_y: np.ndarray, head_ids: np.ndarray, head_w: np.ndarray) -> tuple[np.ndarray, dict]:
+    targets = np.full(len(arrival_z), -1, dtype=np.int64)
+    info = {
+        "n_agree_pass": 0,
+        "n_knn_only": 0,
+        "n_head_only": 0,
+        "n_agree_reject": 0,
+        "known_fraction": 0.0,
+    }
+    memory_z = np.asarray(memory_z, dtype=np.float64)
+    memory_y = np.asarray(memory_y, dtype=np.int64)
+    n_memory = len(memory_z)
+    if len(arrival_z) == 0 or n_memory < 2 or len(head_ids) == 0:
+        return targets, info
+    rank = min(KNN_K, n_memory - 1)
+    vote_k = min(KNN_K, n_memory)
+    memory_sim = _clip_cosine(memory_z @ memory_z.T)
+    rho = {}
+    for head in sorted(set(int(value) for value in memory_y.tolist())):
+        member = np.flatnonzero(memory_y == head)
+        if len(member) == 0:
+            continue
+        distances = []
+        for index in member.tolist():
+            order = _neighbor_order(memory_sim[index], index)
+            distances.append(1.0 - float(memory_sim[index, order[rank - 1]]))
+        rho[head] = float(max(distances))
+    scores, classifier = _argmax_heads(arrival_z, head_ids, head_w)
+    del scores
+    arrival_sim = _clip_cosine(np.asarray(arrival_z, dtype=np.float64) @ memory_z.T)
+    for index in range(len(arrival_z)):
+        order = _neighbor_order(arrival_sim[index])
+        votes = memory_y[order[:vote_k]]
+        values, counts = np.unique(votes, return_counts=True)
+        best = int(np.argmax(counts))
+        majority = int(values[best]) if int(counts[best]) * 2 > vote_k else None
+        head = int(classifier[index])
+        distance = 1.0 - float(arrival_sim[index, order[rank - 1]])
+        if majority is None:
+            info["n_head_only"] += 1
+            continue
+        if majority != head:
+            info["n_knn_only"] += 1
+            continue
+        if distance > float(rho[majority]):
+            info["n_agree_reject"] += 1
+            continue
+        targets[index] = majority
+        info["n_agree_pass"] += 1
+    info["known_fraction"] = float(np.mean(targets >= 0))
+    return targets, info
+
+
+def _squared_distance(points: np.ndarray, centers: np.ndarray) -> np.ndarray:
+    dots = _clip_cosine(np.asarray(points, dtype=np.float64) @ np.asarray(centers, dtype=np.float64).T)
+    return np.maximum(2.0 - 2.0 * dots, 0.0)
+
+
+def _assign_centers(points: np.ndarray, centers: np.ndarray) -> np.ndarray:
+    return np.argmin(_squared_distance(points, centers), axis=1).astype(np.int64)
+
+
+def _normalize_mean(vectors: np.ndarray) -> np.ndarray | None:
+    center = np.asarray(vectors, dtype=np.float64).mean(axis=0)
+    norm = float(np.linalg.norm(center))
+    if norm <= 0.0:
+        return None
+    return center / norm
+
+
+def _extra_centers(arrival_z: np.ndarray, anchors: np.ndarray, count: int, rng: np.random.RandomState) -> np.ndarray | None:
+    if count <= 0:
+        return np.zeros((0, arrival_z.shape[1]), dtype=np.float64)
+    if count > len(arrival_z):
+        return None
+    chosen = []
+    used: set[int] = set()
+    centers = [row for row in anchors]
+    for _ in range(count):
+        remain = [index for index in range(len(arrival_z)) if index not in used]
+        if not remain:
+            return None
+        stacked = np.stack(centers, axis=0)
+        nearest = _squared_distance(arrival_z, stacked).min(axis=1)
+        nearest[list(used)] = 0.0
+        total = float(nearest.sum())
+        if total <= 0.0:
+            pick = int(rng.choice(remain))
+        else:
+            probs = nearest / total
+            pick = int(rng.choice(len(arrival_z), p=probs))
+            guard = 0
+            while pick in used and guard < len(arrival_z):
+                pick = int(rng.choice(len(arrival_z), p=probs))
+                guard += 1
+            if pick in used:
+                pick = int(rng.choice(remain))
+        used.add(pick)
+        chosen.append(arrival_z[pick])
+        centers.append(arrival_z[pick])
+    return np.stack(chosen, axis=0)
+
+
+def _seeded_once(arrival_z, memory_z, memory_y, anchor_heads, anchors, extra, rng):
+    centers = np.concatenate([anchors, extra], axis=0) if len(extra) else np.asarray(anchors, dtype=np.float64).copy()
+    n_anchor = len(anchor_heads)
+    reinited = [False] * len(extra)
+    labels = None
+    for _step in range(300):
+        assigned = _assign_centers(arrival_z, centers)
+        empty = [slot for slot in range(len(extra)) if not np.any(assigned == n_anchor + slot)]
+        if empty:
+            if any(reinited[slot] for slot in empty):
+                return None
+            for slot in empty:
+                centers[n_anchor + slot] = arrival_z[int(rng.randint(0, len(arrival_z)))]
+                reinited[slot] = True
+            continue
+        if labels is not None and np.array_equal(assigned, labels):
+            return assigned, centers
+        labels = assigned
+        updated = centers.copy()
+        for slot, head in enumerate(anchor_heads):
+            member = memory_z[memory_y == head]
+            arrived = arrival_z[assigned == slot]
+            parts = [member] if len(arrived) == 0 else [member, arrived]
+            center = _normalize_mean(np.concatenate(parts, axis=0))
+            if center is None:
+                return None
+            updated[slot] = center
+        for slot in range(len(extra)):
+            arrived = arrival_z[assigned == n_anchor + slot]
+            center = _normalize_mean(arrived)
+            if center is None:
+                return None
+            updated[n_anchor + slot] = center
+        centers = updated
+    if labels is None:
+        return None
+    return labels, centers
+
+
+def gate_seeded(arrival_z, memory_z, memory_y, m_max: int, floor: float, seed: int) -> dict:
+    info = {"anchor_used": False, "anchor_fallback": True, "anchor_m": None, "anchor_silhouette": None, "n_anchor_assigned": 0}
+    arrival_z = np.asarray(arrival_z, dtype=np.float64)
+    memory_z = np.asarray(memory_z, dtype=np.float64)
+    memory_y = np.asarray(memory_y, dtype=np.int64)
+    anchor_heads, anchors = [], []
+    if len(memory_z):
+        for head in sorted(set(int(value) for value in memory_y.tolist())):
+            center = _normalize_mean(memory_z[memory_y == head])
+            if center is None:
+                continue
+            anchor_heads.append(head)
+            anchors.append(center)
+    if not anchor_heads or len(arrival_z) == 0:
+        return info
+    anchor_m = np.stack(anchors, axis=0)
+    scored = []
+    upper = min(int(m_max), len(arrival_z))
+    for extra_count in range(0, upper + 1):
+        rng = np.random.RandomState(int(seed))
+        extra = _extra_centers(arrival_z, anchor_m, extra_count, rng)
+        if extra is None:
+            continue
+        fitted = _seeded_once(arrival_z, memory_z, memory_y, anchor_heads, anchor_m, extra, rng)
+        if fitted is None:
+            continue
+        labels, _centers = fitted
+        if len(set(int(value) for value in labels.tolist())) < 2:
+            continue
+        try:
+            score = float(silhouette_score(arrival_z, labels, metric="euclidean"))
+        except ValueError:
+            continue
+        scored.append((extra_count, score, labels))
+    if not scored:
+        return info
+    extra_count, score, labels = min(scored, key=lambda item: (-item[1], item[0]))
+    info["anchor_m"] = int(extra_count)
+    info["anchor_silhouette"] = float(score)
+    if score < float(floor):
+        return info
+    info["anchor_used"] = True
+    info["anchor_fallback"] = False
+    info["labels"] = labels
+    info["anchor_heads"] = anchor_heads
+    info["n_anchor_assigned"] = int(np.sum(labels < len(anchor_heads)))
+    return info
+
+
+def _flow_counts(train_y: np.ndarray, targets: np.ndarray, seen: list[int], new_classes: list[int], n_old: int, legal: list[int]) -> dict:
+    train_y = np.asarray(train_y, dtype=np.int64)
+    targets = np.asarray(targets, dtype=np.int64)
+    if len(train_y) != len(targets):
+        raise RuntimeError("到达标签和目标长度不同")
+    legal_set = {int(value) for value in legal}
+    illegal = sorted({int(value) for value in targets.tolist() if int(value) not in legal_set})
+    if illegal:
+        raise RuntimeError(f"目标编号不合法 {illegal[:8]}")
+    is_old = np.isin(train_y, np.asarray(seen, dtype=np.int64))
+    is_new = np.isin(train_y, np.asarray(new_classes, dtype=np.int64))
+    if int(is_old.sum() + is_new.sum()) != len(train_y) or bool(np.any(is_old & is_new)):
+        raise RuntimeError("到达窗口没有分成旧类和新类")
+
+    def parts(mask: np.ndarray) -> tuple[int, int, int]:
+        chosen = targets[mask]
+        recycled = int(np.sum((chosen >= 0) & (chosen < n_old)))
+        to_new = int(np.sum(chosen >= n_old))
+        unlabeled = int(np.sum(chosen < 0))
+        if recycled + to_new + unlabeled != int(mask.sum()):
+            raise RuntimeError("三项之和不等于窗口数")
+        return recycled, to_new, unlabeled
+
+    old_recycled, old_to_new, old_unlabeled = parts(is_old)
+    new_swallowed, new_to_new, new_unlabeled = parts(is_new)
+    dominated = 0
+    for head in sorted(value for value in legal_set if value >= n_old):
+        member = targets == head
+        count = int(member.sum())
+        if count and int(np.sum(is_old[member])) * 2 > count:
+            dominated += 1
+    known = int(np.sum((targets >= 0) & (targets < n_old)))
+    return {
+        "n_old_recycled": old_recycled,
+        "n_old_to_new": old_to_new,
+        "n_old_unlabeled": old_unlabeled,
+        "n_new_swallowed": new_swallowed,
+        "n_new_to_new": new_to_new,
+        "n_new_unlabeled": new_unlabeled,
+        "n_old_dominated": dominated,
+        "n_known": known,
+        "n_unknown": int(len(targets) - known),
+        "known_fraction": float(known / len(targets)) if len(targets) else 0.0,
+    }
+
+
+def _register_unknown(bundle: Bundle, features: np.ndarray, labels: np.ndarray, n_old: int, minimum: int, m_max: int, head_init: str) -> tuple[np.ndarray, list[int]]:
+    if int(bundle.head.weight.shape[0]) != int(n_old):
+        raise RuntimeError("登记未知窗口时头的数量已经变过")
+    bundle.head.expand(int(m_max))
+    targets = _occupy(
+        bundle, n_old, np.zeros((len(labels), 1, 1), dtype=np.float32), np.asarray(labels, dtype=np.int64),
+        torch.as_tensor(features, dtype=torch.float32), minimum, head_init,
+    )
+    return targets, _open_ids(bundle, n_old)
+
+
+def _cluster_features(features: np.ndarray, cfg: dict, session_index: int) -> dict:
+    if bool(cfg.get("stable_k")):
+        return partition_stable(features, int(cfg["m_max"]), int(cfg["seed"]) + session_index, float(cfg["sil_floor"]))
+    return partition(features, int(cfg["m_max"]), int(cfg["seed"]) + session_index, float(cfg["sil_floor"]), cfg["k_rule"])
 
 
 def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
@@ -847,7 +1293,10 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
             first["test_y"], pred0,
             np.asarray([], dtype=np.int64), np.asarray(classes0, dtype=np.int64),
         )
-        memory_x, memory_y, quota = select_memory(bundle, x0, y0, int(cfg["memory_slots"]), chunk)
+        memory_x, memory_y, quota = select_memory(
+            bundle, x0, y0, int(cfg["memory_slots"]), chunk,
+            str(cfg.get("mes_mode", "far")), int(cfg["seed"]),
+        )
         s0_state = {
             "encoder": copy.deepcopy(bundle.encoder.state_dict()),
             "head": copy.deepcopy(bundle.head.state_dict()),
@@ -915,6 +1364,7 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
         **saved0,
     }]
     minimum = int(cfg["min_register"])
+    gate_name = str(cfg.get("gate") or "")
     for index, session in enumerate(sessions[1:], start=1):
         arrival = to_ntc(session["train_x"])
         n_old = int(bundle.head.weight.shape[0])
@@ -922,49 +1372,144 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
         band_labels = found["labels"]
         targets = None
         closable = None
-        if len(arrival) >= 5 and cfg.get("cluster_register", True):
-            if int(cfg.get("arrival_steps", 0)) > 0 and not cfg.get("probe"):
+        gate_info: dict = {}
+        open_before = _open_ids(bundle, 0, n_old)
+        if gate_name and len(arrival) < 5:
+            raise RuntimeError(f"session {index} 到达窗口少于 5，门控无法登记")
+        if cfg.get("no_discover"):
+            targets = np.full(len(arrival), -1, dtype=np.int64)
+            closable = []
+            band_labels = targets.copy()
+            found = {"k": 0, "silhouette": None, "scores": {}, "labels": band_labels}
+            print(f"session {index} discover off", flush=True)
+        elif len(arrival) >= 5 and cfg.get("cluster_register", True):
+            if int(cfg.get("arrival_steps", 0)) > 0 and not cfg.get("probe") and not gate_name:
                 print(f"session {index} arrival contrast {cfg['arrival_steps']}", flush=True)
                 bundle.contrast(arrival, int(cfg["arrival_steps"]), seed=int(cfg["seed"]) + index)
-            if cfg.get("cluster_raw"):
-                print(f"session {index} raw window", flush=True)
-                features_np = np.asarray(arrival, dtype=np.float32).reshape(len(arrival), -1)
-            elif cfg.get("cluster_peak_only"):
-                print(f"session {index} peak curve only", flush=True)
-                features_np = peak_curve(arrival)
-            elif cfg.get("probe"):
-                print(f"session {index} probe", flush=True)
-                features_np = probe_features(
-                    arrival, device, int(cfg["seed"]) + 1000 + index, depth, peak_curve_on=use_peak,
+            if gate_name:
+                if cfg.get("probe"):
+                    raise RuntimeError("门控必须关闭一次性探针")
+                arrival_z = embed_numpy(bundle, arrival, chunk).numpy().astype(np.float64)
+                if len(memory_x):
+                    memory_z = embed_numpy(bundle, memory_x, chunk).numpy().astype(np.float64)
+                    memory_labels = np.asarray(memory_y, dtype=np.int64)
+                else:
+                    memory_z = np.zeros((0, arrival_z.shape[1]), dtype=np.float64)
+                    memory_labels = np.zeros(0, dtype=np.int64)
+                head_ids, head_w = _head_matrix(bundle)
+                memory_z, memory_labels = _filter_memory(memory_z, memory_labels, head_ids)
+                targets = np.full(len(arrival), -1, dtype=np.int64)
+                if gate_name == "cosine":
+                    targets, gate_info = gate_cosine(arrival_z, memory_z, memory_labels, head_ids, head_w)
+                elif gate_name == "center":
+                    targets, gate_info = gate_center(arrival_z, memory_z, memory_labels)
+                elif gate_name == "knn":
+                    targets, gate_info = gate_knn(arrival_z, memory_z, memory_labels, head_ids, head_w)
+                elif gate_name == "seeded":
+                    gate_info = gate_seeded(
+                        arrival_z, memory_z, memory_labels, int(cfg["m_max"]), float(cfg["sil_floor"]),
+                        int(cfg["seed"]) + index,
+                    )
+                else:
+                    raise RuntimeError(f"未知门控 {gate_name}")
+                use_anchor = gate_name == "seeded" and bool(gate_info.get("anchor_used"))
+                if use_anchor:
+                    labels = np.asarray(gate_info.pop("labels"), dtype=np.int64)
+                    anchor_heads = [int(value) for value in gate_info.pop("anchor_heads")]
+                    band_labels = labels.copy()
+                    found = {
+                        "k": int(gate_info["anchor_m"]) + len(anchor_heads),
+                        "silhouette": gate_info.get("anchor_silhouette"),
+                        "scores": {},
+                        "labels": labels,
+                    }
+                    extra_ids = []
+                    for cluster in sorted(set(int(value) for value in labels.tolist())):
+                        if cluster < len(anchor_heads):
+                            targets[labels == cluster] = int(anchor_heads[cluster])
+                            continue
+                        if int(np.sum(labels == cluster)) >= minimum:
+                            extra_ids.append(cluster)
+                    if extra_ids:
+                        bundle.head.expand(len(extra_ids))
+                        for slot, cluster in enumerate(extra_ids):
+                            targets[labels == cluster] = n_old + slot
+                    closable = _open_ids(bundle, n_old)
+                else:
+                    if gate_name == "seeded":
+                        targets = np.full(len(arrival), -1, dtype=np.int64)
+                    unknown = np.flatnonzero(targets < 0)
+                    if len(unknown) >= 5:
+                        found = _cluster_features(arrival_z[unknown], cfg, index)
+                        if cfg.get("bisect"):
+                            found = bisect_labels(
+                                arrival_z[unknown], found, int(cfg["m_max"]), minimum,
+                                float(cfg["sil_floor"]), int(cfg["seed"]) + index,
+                            )
+                        if cfg.get("tight_clusters"):
+                            tau = s0_state.get("curve_tau")
+                            if tau is None:
+                                raise RuntimeError("没有会话 0 的锋曲线紧密程度")
+                            found["labels"], dropped = _drop_loose(arrival_z[unknown], found["labels"], float(tau), minimum)
+                            print(f"session {index} loose {dropped} tau {float(tau):.4f}", flush=True)
+                        sub_targets, closable = _register_unknown(
+                            bundle, arrival_z[unknown], found["labels"], n_old, minimum,
+                            int(cfg["m_max"]), str(cfg.get("head_init", "random")),
+                        )
+                        targets[unknown] = sub_targets
+                        band_labels = np.full(len(arrival), -1, dtype=np.int64)
+                        band_labels[unknown] = np.asarray(found["labels"], dtype=np.int64)
+                    else:
+                        closable = []
+                        band_labels = np.full(len(arrival), -1, dtype=np.int64)
+                        found = {"k": 0, "silhouette": None, "scores": {}, "labels": band_labels}
+                print(
+                    f"session {index} gate {gate_name} known {int(np.sum((targets >= 0) & (targets < n_old)))} "
+                    f"opened {0 if closable is None else len(closable)}",
+                    flush=True,
                 )
             else:
-                features_np = embed_numpy(bundle, arrival, chunk).numpy()
-            if cfg.get("stable_k"):
-                found = partition_stable(features_np, int(cfg["m_max"]), cfg["seed"] + index, float(cfg["sil_floor"]))
-            else:
-                found = partition(features_np, int(cfg["m_max"]), cfg["seed"] + index, float(cfg["sil_floor"]), cfg["k_rule"])
-            if cfg.get("bisect"):
-                found = bisect_labels(features_np, found, int(cfg["m_max"]), minimum, float(cfg["sil_floor"]), cfg["seed"] + index)
-            band_labels = np.asarray(found["labels"], dtype=np.int64).copy()
-            if cfg.get("tight_clusters"):
-                tau = s0_state.get("curve_tau")
-                if tau is None:
-                    raise RuntimeError("没有会话 0 的锋曲线紧密程度")
-                found["labels"], dropped = _drop_loose(features_np, found["labels"], float(tau), minimum)
-                print(f"session {index} loose {dropped} tau {float(tau):.4f}", flush=True)
-            print(f"session {index} k {found['k']} silhouette {found['silhouette']}", flush=True)
-            closable = None
-            if cfg.get("occupy_mode") == "center":
-                targets, new_heads = _occupy_center(
-                    bundle, n_old, arrival, found["labels"], minimum, chunk, int(cfg["m_max"]),
-                )
-                closable = new_heads
-                print(f"session {index} opened {len(new_heads)}", flush=True)
-            else:
-                bundle.head.expand(int(cfg["m_max"]))
-                features = torch.as_tensor(features_np, dtype=torch.float32)
-                targets = _occupy(bundle, n_old, arrival, found["labels"], features, minimum, cfg.get("head_init", "mean"))
-            if cfg.get("align"):
+                if cfg.get("cluster_raw"):
+                    print(f"session {index} raw window", flush=True)
+                    features_np = np.asarray(arrival, dtype=np.float32).reshape(len(arrival), -1)
+                elif cfg.get("cluster_peak_only"):
+                    print(f"session {index} peak curve only", flush=True)
+                    features_np = peak_curve(arrival)
+                elif cfg.get("probe"):
+                    print(f"session {index} probe", flush=True)
+                    features_np = probe_features(
+                        arrival, device, int(cfg["seed"]) + 1000 + index, depth, peak_curve_on=use_peak,
+                    )
+                else:
+                    features_np = embed_numpy(bundle, arrival, chunk).numpy()
+                if cfg.get("oracle_k"):
+                    true_k = len([int(v) for v in session["classes"]])
+                    found = partition_fixed(features_np, true_k, int(cfg["m_max"]), int(cfg["seed"]) + index)
+                    print(f"session {index} oracle {true_k} used {found['k']}", flush=True)
+                else:
+                    found = _cluster_features(features_np, cfg, index)
+                if cfg.get("bisect"):
+                    found = bisect_labels(features_np, found, int(cfg["m_max"]), minimum, float(cfg["sil_floor"]), cfg["seed"] + index)
+                band_labels = np.asarray(found["labels"], dtype=np.int64).copy()
+                if cfg.get("tight_clusters"):
+                    tau = s0_state.get("curve_tau")
+                    if tau is None:
+                        raise RuntimeError("没有会话 0 的锋曲线紧密程度")
+                    found["labels"], dropped = _drop_loose(features_np, found["labels"], float(tau), minimum)
+                    print(f"session {index} loose {dropped} tau {float(tau):.4f}", flush=True)
+                print(f"session {index} k {found['k']} silhouette {found['silhouette']}", flush=True)
+                closable = None
+                if cfg.get("occupy_mode") == "center":
+                    targets, new_heads = _occupy_center(
+                        bundle, n_old, arrival, found["labels"], minimum, chunk, int(cfg["m_max"]),
+                    )
+                    closable = new_heads
+                    print(f"session {index} opened {len(new_heads)}", flush=True)
+                else:
+                    bundle.head.expand(int(cfg["m_max"]))
+                    features = torch.as_tensor(features_np, dtype=torch.float32)
+                    targets = _occupy(bundle, n_old, arrival, found["labels"], features, minimum, cfg.get("head_init", "mean"))
+            if (not gate_name) and cfg.get("align"):
                 _align_epoch(
                     bundle, torch.as_tensor(arrival, dtype=torch.float32, device=device), targets,
                     memory_x, memory_y, int(cfg["batch_size"]), cfg["seed"] + index,
@@ -978,6 +1523,9 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
             int(cfg["epochs_s1"]), int(cfg["batch_size"]), cfg["seed"] + index, chunk,
             float(cfg.get("proto_coef", 0.0)), prototypes, bool(cfg.get("memory_old_only", False)),
             joint_step=bool(cfg.get("joint_step")), orthogonal=bool(cfg.get("orthogonal")), n_old=n_old,
+            orthogonal_each_step=bool(cfg.get("orthogonal_each_step", True)),
+            sample_ce=bool(cfg.get("sample_ce", False)),
+            replay=not bool(cfg.get("no_memory")),
         )
         if targets is None:
             registered = np.asarray([], dtype=np.int64)
@@ -985,8 +1533,18 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
             fresh_y = np.zeros(0, dtype=np.int64)
             packet_pred = np.full(len(arrival), -1, dtype=np.int64)
         else:
-            registered, fresh_x, fresh_y = _confirm(bundle, arrival, targets, minimum, chunk, closable)
+            if cfg.get("no_confirm"):
+                registered, fresh_x, fresh_y = _keep_assigned(arrival, targets)
+            else:
+                registered, fresh_x, fresh_y = _confirm(bundle, arrival, targets, minimum, chunk, closable)
             packet_pred = predict(bundle, arrival, chunk)
+            if gate_name:
+                still_open = set(_open_ids(bundle, 0, n_old))
+                closed_old = [head for head in open_before if head not in still_open]
+                if closed_old:
+                    raise RuntimeError(f"session {index} 旧头被确认关掉 {closed_old}")
+                if len(fresh_y) and bool(np.any(np.asarray(fresh_y) < n_old)):
+                    raise RuntimeError(f"session {index} 已知窗口写入了旧头记忆")
         test_pred = predict(bundle, to_ntc(session["test_x"]), chunk)
         score, head_now = joint_accuracies(
             session["test_y"], test_pred,
@@ -994,12 +1552,29 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
         )
         leaked = leak_in(session["train_y"], packet_pred, np.asarray(seen), n_old) if targets is not None else float("nan")
         saved = {}
+        gate_counts = {}
+        if gate_name and targets is not None:
+            legal = [-1, *open_before, *(closable or [])]
+            gate_counts = _flow_counts(
+                session["train_y"], targets, seen, [int(v) for v in session["classes"]], n_old, legal,
+            )
+            gate_counts["n_old"] = int(n_old)
+            gate_counts["legal_targets"] = legal
+            gate_counts["known_fraction"] = gate_info.get("known_fraction", gate_counts["known_fraction"])
+            for key in (
+                "tau", "radii", "max_radius", "n_overlap", "n_agree_pass", "n_knn_only",
+                "n_head_only", "n_agree_reject", "anchor_used", "anchor_fallback", "anchor_m",
+                "anchor_silhouette", "n_anchor_assigned",
+            ):
+                if key in gate_info:
+                    gate_counts[key] = gate_info[key]
         if save_predictions:
             saved = _saved_predictions(
                 session["test_y"], test_pred, head_now,
                 session["train_y"], band_labels, packet_pred, [int(v) for v in session["classes"]],
+                None if targets is None else targets,
             )
-            fresh = saved["cluster_quality"]["new"]
+            fresh = (saved.get("cluster_quality") or {}).get("new") or {"ari": None, "nmi": None, "purity": None}
             print(
                 f"session {index} per-class {_format_per_class(saved['per_class'])}",
                 flush=True,
@@ -1015,7 +1590,11 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
             flush=True,
         )
         active = [head for head in range(int(bundle.head.weight.shape[0])) if float(bundle.head.open[head]) > 0]
-        memory_x, memory_y, quota = requota(bundle, memory_x, memory_y, fresh_x, fresh_y, active, int(cfg["memory_slots"]), chunk)
+        frozen_quota = int(s0_state["quota"]) if cfg.get("static_quota") else None
+        memory_x, memory_y, quota = requota(
+            bundle, memory_x, memory_y, fresh_x, fresh_y, active, int(cfg["memory_slots"]), chunk,
+            str(cfg.get("mes_mode", "far")), int(cfg["seed"]) + index, fixed_quota=frozen_quota,
+        )
         row = {
             "session": index,
             "classes": [int(v) for v in session["classes"]],
@@ -1026,8 +1605,13 @@ def run_lifelong(cfg: dict, s0_state: dict | None = None) -> tuple[dict, dict]:
             "scores": found.get("scores") or {},
             "max_cluster": int(np.bincount(np.asarray(found["labels"], dtype=np.int64)[np.asarray(found["labels"]) >= 0]).max()) if np.any(np.asarray(found.get("labels", [])) >= 0) else 0,
             "leak_in": leaked,
+            "n_memory": int(len(memory_y)),
+            "quota": int(quota),
+            **gate_counts,
             **saved,
         }
+        if "oracle_k" in found:
+            row["oracle_k"] = int(found["oracle_k"])
         if (use_peak or cfg.get("report_bands")) and targets is not None:
             row["cluster_bands"] = _cluster_bands(band_labels, session["train_y"])
         rows.append(row)

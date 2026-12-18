@@ -19,11 +19,14 @@ def embed_numpy(encoder, x: np.ndarray, device: torch.device, batch_size: int = 
     return torch.cat(parts, dim=0)
 
 
-def mes_indices(features: torch.Tensor, quota: int) -> np.ndarray:
+def mes_indices(features: torch.Tensor, quota: int, mode: str = "far", rng=None) -> np.ndarray:
     count = features.shape[0]
     quota = min(int(quota), count)
     if quota >= count:
         return np.arange(count, dtype=np.int64)
+    if mode == "random":
+        picker = rng if rng is not None else np.random.RandomState(0)
+        return np.asarray(picker.choice(count, size=quota, replace=False), dtype=np.int64)
     mean = F.normalize(features.mean(dim=0), dim=0)
     chosen = torch.zeros(count, dtype=torch.bool, device=features.device)
     running = torch.zeros(features.shape[1], device=features.device, dtype=features.dtype)
@@ -31,8 +34,12 @@ def mes_indices(features: torch.Tensor, quota: int) -> np.ndarray:
     for k in range(1, quota + 1):
         candidate = (running.unsqueeze(0) + features) / k
         distance = (candidate - mean).pow(2).sum(dim=-1)
-        distance = distance.masked_fill(chosen, float("-inf"))
-        pick = int(distance.argmax())
+        if mode == "near":
+            distance = distance.masked_fill(chosen, float("inf"))
+            pick = int(distance.argmin())
+        else:
+            distance = distance.masked_fill(chosen, float("-inf"))
+            pick = int(distance.argmax())
         selected.append(pick)
         chosen[pick] = True
         running = running + features[pick]

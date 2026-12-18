@@ -1,0 +1,656 @@
+{
+  "dataset": "Fungi",
+  "version": "formal",
+  "m_max": 8,
+  "sessions": [
+    {
+      "session": 0,
+      "classes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "score": {
+        "accuracy": 1.0,
+        "known_accuracy": null,
+        "new_accuracy": 1.0,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 1.0,
+        "n_test": 10,
+        "n_old": 0,
+        "n_new": 10
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {},
+      "per_class": {
+        "0": 1.0,
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0
+      },
+      "macro_accuracy": 1.0,
+      "head_map": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3
+      }
+    },
+    {
+      "session": 1,
+      "classes": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "score": {
+        "accuracy": 0.8,
+        "known_accuracy": 0.8,
+        "new_accuracy": 0.8,
+        "class0_accuracy": null,
+        "class1_accuracy": 1.0,
+        "n_test": 20,
+        "n_old": 10,
+        "n_new": 10
+      },
+      "registered_new": 2,
+      "k": 6,
+      "silhouette": 0.8475123843290645,
+      "scores": {},
+      "max_cluster": 6,
+      "leak_in": 0.0,
+      "n_old_recycled": 5,
+      "n_old_to_new": 0,
+      "n_old_unlabeled": 0,
+      "n_new_swallowed": 9,
+      "n_new_to_new": 11,
+      "n_new_unlabeled": 0,
+      "n_old_dominated": 0,
+      "n_known": 14,
+      "n_unknown": 11,
+      "known_fraction": 0.56,
+      "n_old": 4,
+      "legal_targets": [
+        -1,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "anchor_used": 1,
+      "anchor_fallback": 0,
+      "anchor_m": 2,
+      "anchor_silhouette": 0.8475123843290645,
+      "n_anchor_assigned": 14,
+      "per_class": {
+        "0": 0.0,
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 0.0,
+        "6": 1.0,
+        "7": 1.0
+      },
+      "macro_accuracy": 0.75,
+      "head_map": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "6": 5,
+        "7": 0
+      },
+      "cluster_quality": {
+        "all": {
+          "ari": 0.9352667011910927,
+          "nmi": 0.9692502229989356,
+          "purity": 0.96,
+          "n": 25
+        },
+        "new": {
+          "ari": 1.0,
+          "nmi": 1.0,
+          "purity": 1.0,
+          "n": 20
+        }
+      },
+      "cluster_bands": [
+        {
+          "cluster": 0,
+          "count": 6,
+          "classes": {
+            "0": 1,
+            "7": 5
+          }
+        },
+        {
+          "cluster": 1,
+          "count": 2,
+          "classes": {
+            "1": 2
+          }
+        },
+        {
+          "cluster": 2,
+          "count": 2,
+          "classes": {
+            "2": 2
+          }
+        },
+        {
+          "cluster": 3,
+          "count": 4,
+          "classes": {
+            "5": 4
+          }
+        },
+        {
+          "cluster": 4,
+          "count": 6,
+          "classes": {
+            "4": 6
+          }
+        },
+        {
+          "cluster": 5,
+          "count": 5,
+          "classes": {
+            "6": 5
+          }
+        }
+      ]
+    },
+    {
+      "session": 2,
+      "classes": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "score": {
+        "accuracy": 0.5483870967741935,
+        "known_accuracy": 0.65,
+        "new_accuracy": 0.36363636363636365,
+        "class0_accuracy": null,
+        "class1_accuracy": 1.0,
+        "n_test": 31,
+        "n_old": 20,
+        "n_new": 11
+      },
+      "registered_new": 0,
+      "k": 6,
+      "silhouette": 0.7747497479068433,
+      "scores": {},
+      "max_cluster": 28,
+      "leak_in": 0.0,
+      "n_old_recycled": 8,
+      "n_old_to_new": 0,
+      "n_old_unlabeled": 0,
+      "n_new_swallowed": 31,
+      "n_new_to_new": 0,
+      "n_new_unlabeled": 0,
+      "n_old_dominated": 0,
+      "n_known": 39,
+      "n_unknown": 0,
+      "known_fraction": 1.0,
+      "n_old": 6,
+      "legal_targets": [
+        -1,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "anchor_used": 1,
+      "anchor_fallback": 0,
+      "anchor_m": 0,
+      "anchor_silhouette": 0.7747497479068433,
+      "n_anchor_assigned": 39,
+      "per_class": {
+        "0": 0.0,
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 0.0,
+        "6": 1.0,
+        "7": 0.0,
+        "8": 0.0,
+        "9": 1.0,
+        "10": 0.0,
+        "11": 0.0
+      },
+      "macro_accuracy": 0.5,
+      "head_map": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "6": 5,
+        "9": 0
+      },
+      "cluster_quality": {
+        "all": {
+          "ari": 0.2730567861457914,
+          "nmi": 0.6142368285391655,
+          "purity": 0.5384615384615384,
+          "n": 39
+        },
+        "new": {
+          "ari": 0.26519596338887585,
+          "nmi": 0.5328254381108063,
+          "purity": 0.5483870967741935,
+          "n": 31
+        }
+      },
+      "cluster_bands": [
+        {
+          "cluster": 0,
+          "count": 28,
+          "classes": {
+            "0": 1,
+            "7": 2,
+            "9": 11,
+            "10": 8,
+            "11": 6
+          }
+        },
+        {
+          "cluster": 1,
+          "count": 3,
+          "classes": {
+            "1": 3
+          }
+        },
+        {
+          "cluster": 3,
+          "count": 1,
+          "classes": {
+            "5": 1
+          }
+        },
+        {
+          "cluster": 5,
+          "count": 7,
+          "classes": {
+            "6": 1,
+            "8": 6
+          }
+        }
+      ]
+    },
+    {
+      "session": 3,
+      "classes": [
+        12,
+        13,
+        14
+      ],
+      "score": {
+        "accuracy": 0.4878048780487805,
+        "known_accuracy": 0.41935483870967744,
+        "new_accuracy": 0.7,
+        "class0_accuracy": null,
+        "class1_accuracy": 1.0,
+        "n_test": 41,
+        "n_old": 31,
+        "n_new": 10
+      },
+      "registered_new": 1,
+      "k": 14,
+      "silhouette": 0.40790958256489274,
+      "scores": {},
+      "max_cluster": 5,
+      "leak_in": 0.0,
+      "n_old_recycled": 7,
+      "n_old_to_new": 0,
+      "n_old_unlabeled": 0,
+      "n_new_swallowed": 0,
+      "n_new_to_new": 5,
+      "n_new_unlabeled": 24,
+      "n_old_dominated": 0,
+      "n_known": 7,
+      "n_unknown": 29,
+      "known_fraction": 0.19444444444444445,
+      "n_old": 6,
+      "legal_targets": [
+        -1,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "anchor_used": 1,
+      "anchor_fallback": 0,
+      "anchor_m": 8,
+      "anchor_silhouette": 0.40790958256489274,
+      "n_anchor_assigned": 7,
+      "per_class": {
+        "0": 0.0,
+        "1": 1.0,
+        "2": 1.0,
+        "3": 0.0,
+        "4": 1.0,
+        "5": 0.0,
+        "6": 1.0,
+        "7": 0.0,
+        "8": 0.0,
+        "9": 1.0,
+        "10": 0.0,
+        "11": 0.0,
+        "12": 1.0,
+        "13": 1.0,
+        "14": 0.0
+      },
+      "macro_accuracy": 0.4666666666666667,
+      "head_map": {
+        "1": 1,
+        "2": 2,
+        "4": 4,
+        "6": 5,
+        "9": 0,
+        "12": 3,
+        "13": 6
+      },
+      "cluster_quality": {
+        "all": {
+          "ari": 0.3784825620695325,
+          "nmi": 0.7774974297561128,
+          "purity": 0.9444444444444444,
+          "n": 36
+        },
+        "new": {
+          "ari": 0.34231232065167083,
+          "nmi": 0.6720074744043052,
+          "purity": 1.0,
+          "n": 29
+        }
+      },
+      "cluster_bands": [
+        {
+          "cluster": 0,
+          "count": 3,
+          "classes": {
+            "0": 1,
+            "7": 1,
+            "9": 1
+          }
+        },
+        {
+          "cluster": 2,
+          "count": 1,
+          "classes": {
+            "2": 1
+          }
+        },
+        {
+          "cluster": 3,
+          "count": 2,
+          "classes": {
+            "3": 2
+          }
+        },
+        {
+          "cluster": 5,
+          "count": 1,
+          "classes": {
+            "6": 1
+          }
+        },
+        {
+          "cluster": 6,
+          "count": 3,
+          "classes": {
+            "12": 3
+          }
+        },
+        {
+          "cluster": 7,
+          "count": 5,
+          "classes": {
+            "13": 5
+          }
+        },
+        {
+          "cluster": 8,
+          "count": 1,
+          "classes": {
+            "13": 1
+          }
+        },
+        {
+          "cluster": 9,
+          "count": 4,
+          "classes": {
+            "12": 4
+          }
+        },
+        {
+          "cluster": 10,
+          "count": 4,
+          "classes": {
+            "14": 4
+          }
+        },
+        {
+          "cluster": 11,
+          "count": 4,
+          "classes": {
+            "14": 4
+          }
+        },
+        {
+          "cluster": 12,
+          "count": 4,
+          "classes": {
+            "12": 4
+          }
+        },
+        {
+          "cluster": 13,
+          "count": 4,
+          "classes": {
+            "12": 4
+          }
+        }
+      ]
+    },
+    {
+      "session": 4,
+      "classes": [
+        15,
+        16,
+        17
+      ],
+      "score": {
+        "accuracy": 0.47058823529411764,
+        "known_accuracy": 0.4634146341463415,
+        "new_accuracy": 0.5,
+        "class0_accuracy": null,
+        "class1_accuracy": 1.0,
+        "n_test": 51,
+        "n_old": 41,
+        "n_new": 10
+      },
+      "registered_new": 1,
+      "k": 9,
+      "silhouette": 0.5015024398358208,
+      "scores": {},
+      "max_cluster": 25,
+      "leak_in": 0.125,
+      "n_old_recycled": 7,
+      "n_old_to_new": 1,
+      "n_old_unlabeled": 0,
+      "n_new_swallowed": 0,
+      "n_new_to_new": 30,
+      "n_new_unlabeled": 0,
+      "n_old_dominated": 0,
+      "n_known": 7,
+      "n_unknown": 31,
+      "known_fraction": 0.18421052631578946,
+      "n_old": 7,
+      "legal_targets": [
+        -1,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "anchor_used": 1,
+      "anchor_fallback": 0,
+      "anchor_m": 2,
+      "anchor_silhouette": 0.5015024398358208,
+      "n_anchor_assigned": 7,
+      "per_class": {
+        "0": 0.0,
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 1.0,
+        "5": 0.0,
+        "6": 1.0,
+        "7": 0.0,
+        "8": 0.0,
+        "9": 1.0,
+        "10": 0.0,
+        "11": 0.0,
+        "12": 0.0,
+        "13": 1.0,
+        "14": 0.0,
+        "15": 0.0,
+        "16": 0.0,
+        "17": 1.0
+      },
+      "macro_accuracy": 0.4444444444444444,
+      "head_map": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "6": 5,
+        "9": 0,
+        "13": 6,
+        "17": 8
+      },
+      "cluster_quality": {
+        "all": {
+          "ari": 0.5120778706499014,
+          "nmi": 0.7678181965059976,
+          "purity": 0.6578947368421053,
+          "n": 38
+        },
+        "new": {
+          "ari": 0.4334462099505079,
+          "nmi": 0.6540971147061198,
+          "purity": 0.7,
+          "n": 30
+        }
+      },
+      "cluster_bands": [
+        {
+          "cluster": 0,
+          "count": 3,
+          "classes": {
+            "0": 1,
+            "7": 1,
+            "10": 1
+          }
+        },
+        {
+          "cluster": 3,
+          "count": 2,
+          "classes": {
+            "3": 1,
+            "5": 1
+          }
+        },
+        {
+          "cluster": 5,
+          "count": 2,
+          "classes": {
+            "6": 2
+          }
+        },
+        {
+          "cluster": 7,
+          "count": 6,
+          "classes": {
+            "16": 6
+          }
+        },
+        {
+          "cluster": 8,
+          "count": 25,
+          "classes": {
+            "14": 1,
+            "15": 9,
+            "17": 15
+          }
+        }
+      ]
+    }
+  ],
+  "mean_accuracy": 0.6613560420234184,
+  "memory_quota_last": 32,
+  "forgetting": {
+    "0": 1.0,
+    "1": 0.0,
+    "2": 0.0,
+    "3": 0.0,
+    "4": 0.0,
+    "5": 0.0,
+    "6": 0.0,
+    "7": 1.0,
+    "8": 0.0,
+    "9": 0.0,
+    "10": 0.0,
+    "11": 0.0,
+    "12": 1.0,
+    "13": 0.0,
+    "14": 0.0,
+    "15": 0.0,
+    "16": 0.0,
+    "17": 0.0
+  },
+  "mean_forgetting": 0.16666666666666666,
+  "split": "mix2025",
+  "seed": 2025,
+  "memory_slots": 250,
+  "scoring": "joint",
+  "peak_curve": 1,
+  "probe": 0,
+  "orthogonal": 1,
+  "orthogonal_each_step": 1,
+  "sample_ce": 0,
+  "mes_mode": "far",
+  "batch_size": 128,
+  "gate": "seeded",
+  "sil_floor": 0.1,
+  "min_register": 5,
+  "head_init": "random",
+  "joint_step": 1,
+  "epochs_s0": 40,
+  "epochs_s1": 30,
+  "curve_scale": 1.0,
+  "occupy_mode": "label",
+  "k_rule": "max",
+  "arrival_steps": 0
+}

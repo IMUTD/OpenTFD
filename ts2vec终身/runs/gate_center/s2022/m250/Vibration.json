@@ -1,0 +1,523 @@
+{
+  "dataset": "Vibration",
+  "version": "formal",
+  "m_max": 8,
+  "sessions": [
+    {
+      "session": 0,
+      "classes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "score": {
+        "accuracy": 0.99375,
+        "known_accuracy": null,
+        "new_accuracy": 0.99375,
+        "class0_accuracy": 0.995,
+        "class1_accuracy": 0.99,
+        "n_test": 800,
+        "n_old": 0,
+        "n_new": 800
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {},
+      "per_class": {
+        "0": 0.995,
+        "1": 0.99,
+        "2": 0.995,
+        "3": 0.995
+      },
+      "macro_accuracy": 0.99375,
+      "head_map": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3
+      }
+    },
+    {
+      "session": 1,
+      "classes": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "score": {
+        "accuracy": 0.496875,
+        "known_accuracy": 0.99375,
+        "new_accuracy": 0.0,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.99,
+        "n_test": 1600,
+        "n_old": 800,
+        "n_new": 800
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {},
+      "max_cluster": 0,
+      "leak_in": 0.0,
+      "n_old_recycled": 20,
+      "n_old_to_new": 0,
+      "n_old_unlabeled": 0,
+      "n_new_swallowed": 80,
+      "n_new_to_new": 0,
+      "n_new_unlabeled": 0,
+      "n_old_dominated": 0,
+      "n_known": 100,
+      "n_unknown": 0,
+      "known_fraction": 1.0,
+      "n_old": 4,
+      "legal_targets": [
+        -1,
+        0,
+        1,
+        2,
+        3
+      ],
+      "radii": {
+        "0": 0.6078008338607108,
+        "1": 1.0109183757115707,
+        "2": 0.28890637522447027,
+        "3": 0.9569618368665236
+      },
+      "max_radius": 1.0109183757115707,
+      "n_overlap": 99,
+      "per_class": {
+        "0": 1.0,
+        "1": 0.99,
+        "2": 0.99,
+        "3": 0.995,
+        "4": 0.0,
+        "5": 0.0,
+        "6": 0.0,
+        "7": 0.0
+      },
+      "macro_accuracy": 0.49687499999999996,
+      "head_map": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3
+      },
+      "cluster_quality": {
+        "all": {
+          "ari": null,
+          "nmi": null,
+          "purity": null,
+          "n": 0
+        },
+        "new": {
+          "ari": null,
+          "nmi": null,
+          "purity": null,
+          "n": 0
+        }
+      },
+      "cluster_bands": [
+        {
+          "cluster": -1,
+          "count": 100,
+          "classes": {
+            "0": 3,
+            "1": 2,
+            "2": 2,
+            "3": 13,
+            "4": 24,
+            "5": 14,
+            "6": 16,
+            "7": 26
+          }
+        }
+      ]
+    },
+    {
+      "session": 2,
+      "classes": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "score": {
+        "accuracy": 0.33208333333333334,
+        "known_accuracy": 0.498125,
+        "new_accuracy": 0.0,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": 0.99,
+        "n_test": 2400,
+        "n_old": 1600,
+        "n_new": 800
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {},
+      "max_cluster": 0,
+      "leak_in": 0.0,
+      "n_old_recycled": 20,
+      "n_old_to_new": 0,
+      "n_old_unlabeled": 0,
+      "n_new_swallowed": 80,
+      "n_new_to_new": 0,
+      "n_new_unlabeled": 0,
+      "n_old_dominated": 0,
+      "n_known": 100,
+      "n_unknown": 0,
+      "known_fraction": 1.0,
+      "n_old": 4,
+      "legal_targets": [
+        -1,
+        0,
+        1,
+        2,
+        3
+      ],
+      "radii": {
+        "0": 0.5541196842105284,
+        "1": 0.979014376379692,
+        "2": 0.2860903553473142,
+        "3": 0.8530633457478172
+      },
+      "max_radius": 0.979014376379692,
+      "n_overlap": 100,
+      "per_class": {
+        "0": 1.0,
+        "1": 0.99,
+        "2": 0.995,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0,
+        "6": 0.0,
+        "7": 0.0,
+        "8": 0.0,
+        "9": 0.0,
+        "10": 0.0,
+        "11": 0.0
+      },
+      "macro_accuracy": 0.33208333333333334,
+      "head_map": {
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "5": 3
+      },
+      "cluster_quality": {
+        "all": {
+          "ari": null,
+          "nmi": null,
+          "purity": null,
+          "n": 0
+        },
+        "new": {
+          "ari": null,
+          "nmi": null,
+          "purity": null,
+          "n": 0
+        }
+      },
+      "cluster_bands": [
+        {
+          "cluster": -1,
+          "count": 100,
+          "classes": {
+            "1": 4,
+            "2": 2,
+            "3": 2,
+            "4": 3,
+            "5": 1,
+            "6": 2,
+            "7": 6,
+            "8": 25,
+            "9": 17,
+            "10": 19,
+            "11": 19
+          }
+        }
+      ]
+    },
+    {
+      "session": 3,
+      "classes": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "score": {
+        "accuracy": 0.249375,
+        "known_accuracy": 0.24958333333333332,
+        "new_accuracy": 0.24875,
+        "class0_accuracy": 1.0,
+        "class1_accuracy": null,
+        "n_test": 3200,
+        "n_old": 2400,
+        "n_new": 800
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {},
+      "max_cluster": 0,
+      "leak_in": 0.0,
+      "n_old_recycled": 20,
+      "n_old_to_new": 0,
+      "n_old_unlabeled": 0,
+      "n_new_swallowed": 80,
+      "n_new_to_new": 0,
+      "n_new_unlabeled": 0,
+      "n_old_dominated": 0,
+      "n_known": 100,
+      "n_unknown": 0,
+      "known_fraction": 1.0,
+      "n_old": 4,
+      "legal_targets": [
+        -1,
+        0,
+        1,
+        2,
+        3
+      ],
+      "radii": {
+        "0": 0.5146750892529138,
+        "1": 1.063543265525389,
+        "2": 0.31602463515775203,
+        "3": 0.7776940199540656
+      },
+      "max_radius": 1.063543265525389,
+      "n_overlap": 75,
+      "per_class": {
+        "0": 1.0,
+        "1": 0.0,
+        "2": 0.995,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0,
+        "6": 0.0,
+        "7": 0.0,
+        "8": 0.0,
+        "9": 0.0,
+        "10": 0.0,
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.995
+      },
+      "macro_accuracy": 0.249375,
+      "head_map": {
+        "0": 0,
+        "2": 2,
+        "5": 3,
+        "15": 1
+      },
+      "cluster_quality": {
+        "all": {
+          "ari": null,
+          "nmi": null,
+          "purity": null,
+          "n": 0
+        },
+        "new": {
+          "ari": null,
+          "nmi": null,
+          "purity": null,
+          "n": 0
+        }
+      },
+      "cluster_bands": [
+        {
+          "cluster": -1,
+          "count": 100,
+          "classes": {
+            "0": 2,
+            "1": 2,
+            "3": 4,
+            "4": 4,
+            "5": 1,
+            "6": 1,
+            "7": 1,
+            "8": 1,
+            "9": 1,
+            "10": 1,
+            "11": 2,
+            "12": 16,
+            "13": 22,
+            "14": 22,
+            "15": 20
+          }
+        }
+      ]
+    },
+    {
+      "session": 4,
+      "classes": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "score": {
+        "accuracy": 0.199,
+        "known_accuracy": 0.18625,
+        "new_accuracy": 0.25,
+        "class0_accuracy": 0.99,
+        "class1_accuracy": null,
+        "n_test": 4000,
+        "n_old": 3200,
+        "n_new": 800
+      },
+      "registered_new": 0,
+      "k": null,
+      "silhouette": null,
+      "scores": {},
+      "max_cluster": 0,
+      "leak_in": 0.0,
+      "n_old_recycled": 20,
+      "n_old_to_new": 0,
+      "n_old_unlabeled": 0,
+      "n_new_swallowed": 78,
+      "n_new_to_new": 0,
+      "n_new_unlabeled": 2,
+      "n_old_dominated": 0,
+      "n_known": 98,
+      "n_unknown": 2,
+      "known_fraction": 0.98,
+      "n_old": 4,
+      "legal_targets": [
+        -1,
+        0,
+        1,
+        2,
+        3
+      ],
+      "radii": {
+        "0": 0.546375701460486,
+        "1": 0.9075388120543891,
+        "2": 0.29684331444898326,
+        "3": 0.6241655637375549
+      },
+      "max_radius": 0.9075388120543891,
+      "n_overlap": 18,
+      "per_class": {
+        "0": 0.99,
+        "1": 0.0,
+        "2": 0.99,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 1.0,
+        "6": 0.0,
+        "7": 0.0,
+        "8": 0.0,
+        "9": 0.0,
+        "10": 0.0,
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0,
+        "16": 1.0,
+        "17": 0.0,
+        "18": 0.0,
+        "19": 0.0
+      },
+      "macro_accuracy": 0.199,
+      "head_map": {
+        "0": 0,
+        "2": 2,
+        "5": 3,
+        "16": 1
+      },
+      "cluster_quality": {
+        "all": {
+          "ari": null,
+          "nmi": null,
+          "purity": null,
+          "n": 0
+        },
+        "new": {
+          "ari": null,
+          "nmi": null,
+          "purity": null,
+          "n": 0
+        }
+      },
+      "cluster_bands": [
+        {
+          "cluster": -1,
+          "count": 100,
+          "classes": {
+            "0": 3,
+            "2": 2,
+            "3": 3,
+            "4": 2,
+            "6": 1,
+            "8": 1,
+            "9": 1,
+            "10": 1,
+            "11": 2,
+            "13": 2,
+            "15": 2,
+            "16": 21,
+            "17": 9,
+            "18": 24,
+            "19": 26
+          }
+        }
+      ]
+    }
+  ],
+  "mean_accuracy": 0.45421666666666666,
+  "memory_quota_last": 63,
+  "forgetting": {
+    "0": 0.0050000000000000044,
+    "1": 0.99,
+    "2": 0.0050000000000000044,
+    "3": 0.995,
+    "4": 0.0,
+    "5": -1.0,
+    "6": 0.0,
+    "7": 0.0,
+    "8": 0.0,
+    "9": 0.0,
+    "10": 0.0,
+    "11": 0.0,
+    "12": 0.0,
+    "13": 0.0,
+    "14": 0.0,
+    "15": 0.995,
+    "16": 0.0,
+    "17": 0.0,
+    "18": 0.0,
+    "19": 0.0
+  },
+  "mean_forgetting": 0.0995,
+  "split": "mix2022",
+  "seed": 2022,
+  "memory_slots": 250,
+  "scoring": "joint",
+  "peak_curve": 1,
+  "probe": 0,
+  "orthogonal": 1,
+  "orthogonal_each_step": 1,
+  "sample_ce": 0,
+  "mes_mode": "far",
+  "batch_size": 128,
+  "gate": "center",
+  "sil_floor": 0.1,
+  "min_register": 5,
+  "head_init": "random",
+  "joint_step": 1,
+  "epochs_s0": 40,
+  "epochs_s1": 30,
+  "curve_scale": 1.0,
+  "occupy_mode": "label",
+  "k_rule": "max",
+  "arrival_steps": 0
+}
